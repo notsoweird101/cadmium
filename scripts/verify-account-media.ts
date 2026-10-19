@@ -1,8 +1,10 @@
 import {createClient} from '@supabase/supabase-js';
 import {createServerClient} from '@supabase/ssr';
-import {chromium,expect} from '@playwright/test';
+import {chromium,expect as playwrightExpect} from '@playwright/test';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
+// Live hosting/auth cold starts can exceed Playwright's default 5-second expect.
+const expect=playwrightExpect.configure({timeout:20000});
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:5193',url=process.env.NEXT_PUBLIC_SUPABASE_URL!,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const admin=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false}}),guest=createClient(url,key,{auth:{persistSession:false}});
 let uid='',browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;const checks:string[]=[];
@@ -23,7 +25,7 @@ async function main(){
  const invalid=await fetch(base+'/api/profile/avatar',{method:'POST',headers:{Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; ')}});check(invalid.status===(config.available?400:503),'Avatar API rejects incomplete requests instead of pretending success');
  const retired=await fetch(base+'/api/conversions/f3d',{method:'POST'});check(retired.status===410,'Legacy F3D conversion endpoint is retired');
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(30000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/sign-in?next=/explore');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/explore/);
+ await page.goto(base+'/sign-in?next=/explore');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/explore');
  for(const route of ['/explore','/upload','/people','/','/model/planetary-gearbox']){
   await page.goto(base+route);await expect(page.getByRole('button',{name:'Account: Navigation Test Maker',exact:true})).toBeVisible();await page.getByRole('button',{name:'Account: Navigation Test Maker',exact:true}).click();await expect(page.getByRole('menu',{name:'Account menu'})).toBeVisible();await expect(page.getByRole('menuitem',{name:'Sign out',exact:true})).toBeVisible();await expect(page.getByRole('menuitem',{name:'Sign in',exact:true})).toHaveCount(0);await page.keyboard.press('Escape');check(true,`Actual profile name and authenticated menu persist on ${route}`);
  }
@@ -34,4 +36,4 @@ async function main(){
  await page.setViewportSize({width:390,height:844});await page.goto(base+'/people');await expect(page.getByRole('button',{name:'Account: Updated Nav Maker',exact:true})).toBeVisible();check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Signed-in navigation fits mobile width');
  await page.getByRole('button',{name:'Account: Updated Nav Maker',exact:true}).click();await page.getByRole('menuitem',{name:'Sign out',exact:true}).click();await expect(page.getByRole('link',{name:/Sign in/})).toBeVisible();check(true,'Sign out updates navigation without visiting workspace');check(errors.length===0,'No browser page errors in account flow');
 }
-(async()=>{await mkdir('artifacts/verification/account-media',{recursive:true});let passed=false;try{await main();passed=true;}catch(e){console.error((e as Error).message.replace(/https?:\/\/\S+/g,'[URL]'));}finally{await browser?.close();if(uid){const r=await admin.auth.admin.deleteUser(uid);if(r.error)passed=false;}await writeFile('artifacts/verification/account-media/live-results.json',JSON.stringify({at:new Date().toISOString(),base,passed,checks,cleanup:uid?'temporary user and cascading records removed':'none'},null,2));console.log(JSON.stringify({passed,checks:checks.length}));if(!passed)process.exitCode=1;}})();
+(async()=>{await mkdir('artifacts/verification/account-media',{recursive:true});let passed=false;try{await main();passed=true;}catch(e){console.error((e as Error).message.replace(/https?:\/\/\S+/g,'[URL]'));const page=browser?.contexts()[0]?.pages()[0];if(page){console.log('Visible account controls:',await page.locator('.account-nav,.account-loading,.sign-in-link').allTextContents());await page.screenshot({path:'artifacts/verification/account-media/account-failure.png'});const probe=await page.evaluate(async()=>{const r=await fetch('/api/profile');const d=await r.json();return{status:r.status,name:d.profile?.username,error:d.error};});console.log('Authenticated profile probe:',JSON.stringify(probe));}}finally{await browser?.close();if(uid){const r=await admin.auth.admin.deleteUser(uid);if(r.error)passed=false;}await writeFile('artifacts/verification/account-media/live-results.json',JSON.stringify({at:new Date().toISOString(),base,passed,checks,cleanup:uid?'temporary user and cascading records removed':'none'},null,2));console.log(JSON.stringify({passed,checks:checks.length}));if(!passed)process.exitCode=1;}})();
