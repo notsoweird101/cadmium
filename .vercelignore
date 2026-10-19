@@ -1,0 +1,13 @@
+# Keep local credentials, capture artifacts, and parallel build outputs off Vercel.
+.git
+.github
+.env*
+.vercel
+.next*
+node_modules
+artifacts
+playwright-report
+test-results
+*.log
+*.tsbuildinfo
+.DS_Store

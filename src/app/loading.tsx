@@ -1,0 +1,1 @@
+export default function Loading() { return <div className="empty-state" role="status" style={{ minHeight: '100svh' }}><div className="loading-orbit" /><span className="mono">OPENING A NEW PERSPECTIVE</span></div>; }

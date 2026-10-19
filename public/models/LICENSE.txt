@@ -1,0 +1,9 @@
+CADmium original sample models
+
+The six procedurally generated sample model assets and their rendered thumbnails
+are dedicated to the public domain under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+These are educational visualization models, supplied without warranty or
+manufacturing certification. Third-party fonts, libraries and WASM engines retain
+their own licenses, which are not superseded by this dedication.

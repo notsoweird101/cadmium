@@ -1,0 +1,53 @@
+{
+  "name": "cadmium",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "dev": "next dev --webpack --hostname 0.0.0.0 --port 5175",
+    "build": "next build --webpack",
+    "start": "next start --hostname 0.0.0.0 --port 5175",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "generate:samples": "tsx scripts/generate-samples.ts",
+    "generate:thumbnails": "tsx scripts/generate-thumbnails.ts",
+    "seed": "tsx --env-file=.env.local scripts/seed-supabase.ts",
+    "db:check": "tsx --env-file=.env.local scripts/check-database.ts",
+    "test:live": "tsx --env-file=.env.local scripts/verify-supabase.ts"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/extensions": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1",
+    "@react-three/drei": "^10.7.0",
+    "@react-three/fiber": "^9.3.0",
+    "@react-three/postprocessing": "^3.0.4",
+    "@supabase/ssr": "^0.7.0",
+    "@supabase/supabase-js": "^2.57.0",
+    "camera-controls": "^3.1.0",
+    "gsap": "^3.13.0",
+    "lenis": "^1.3.11",
+    "linkedom": "^0.18.13",
+    "lucide-react": "^0.468.0",
+    "meshoptimizer": "^0.25.0",
+    "next": "^16.4.2",
+    "occt-import-js": "^0.0.23",
+    "postprocessing": "^6.37.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^22.18.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.180.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.2",
+    "vitest": "^5.0.5"
+  }
+}

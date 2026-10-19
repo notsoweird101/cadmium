@@ -1,0 +1,148 @@
+[
+  {
+    "id": "planetary-gearbox",
+    "kind": "planetary",
+    "title": "Planetary gearbox",
+    "description": "One sun. Three planets. A beautifully balanced system. Take apart an original 24 / 18 / 60-tooth planetary mechanism and see how the whole works together.",
+    "category": "Assemblies",
+    "tags": [
+      "Gears",
+      "Motion",
+      "Featured"
+    ],
+    "parts": 10,
+    "dimensions": [
+      148.90048,
+      148.90048,
+      84.5
+    ],
+    "color": "#b99167",
+    "featured": true,
+    "triangles": 79800,
+    "file_size": 1240068,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/planetary-gearbox.glb"
+  },
+  {
+    "id": "spur-gear-pair",
+    "kind": "spur",
+    "title": "Spur gear pair",
+    "description": "The beginning of a thousand machines. Explore two involute profiles with a 2:1 transmission ratio, a 20° pressure angle, and a shared module of 2 mm.",
+    "category": "Gears",
+    "tags": [
+      "Gears",
+      "Motion"
+    ],
+    "parts": 4,
+    "dimensions": [
+      124.64942,
+      84.60079,
+      40
+    ],
+    "color": "#94a5a4",
+    "triangles": 19720,
+    "file_size": 348248,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/spur-gear-pair.glb"
+  },
+  {
+    "id": "ball-bearing",
+    "kind": "bearing",
+    "title": "Deep-groove bearing",
+    "description": "Small friction. Big possibilities. Inspect the races, rolling elements, and split cage of an original illustrative radial ball bearing.",
+    "category": "Components",
+    "tags": [
+      "Bearings",
+      "Precision"
+    ],
+    "parts": 12,
+    "dimensions": [
+      100.90048,
+      100.90048,
+      26
+    ],
+    "color": "#a9b4c2",
+    "triangles": 14976,
+    "file_size": 118372,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/ball-bearing.glb"
+  },
+  {
+    "id": "bevel-gear-set",
+    "kind": "bevel",
+    "title": "Bevel gear set",
+    "description": "A different angle on transmission. An educational visualization of a right-angle gear set, with separate shafts and selectable components.",
+    "category": "Gears",
+    "tags": [
+      "Gears",
+      "Motion"
+    ],
+    "parts": 4,
+    "dimensions": [
+      92.2013,
+      68.4026,
+      75.34769
+    ],
+    "color": "#ad8560",
+    "triangles": 16696,
+    "file_size": 316504,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/bevel-gear-set.glb"
+  },
+  {
+    "id": "worm-drive",
+    "kind": "worm",
+    "title": "Worm drive",
+    "description": "A slow revolution. Follow a single-start helical worm alongside its wheel in this original motion study. Tooth contact is illustrative, not production conjugate geometry.",
+    "category": "Gears",
+    "tags": [
+      "Gears",
+      "Motion"
+    ],
+    "parts": 4,
+    "dimensions": [
+      104,
+      103.75059,
+      44
+    ],
+    "color": "#c39a58",
+    "triangles": 18648,
+    "file_size": 278212,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/worm-drive.glb"
+  },
+  {
+    "id": "gear-pump",
+    "kind": "pump",
+    "title": "Precision gear pump",
+    "description": "Purpose, in every part. Open an original compact pump study to reveal its paired gears, housing, cover, and inlet connections.",
+    "category": "Assemblies",
+    "tags": [
+      "Assemblies",
+      "Gears"
+    ],
+    "parts": 8,
+    "dimensions": [
+      172,
+      84,
+      62
+    ],
+    "color": "#859991",
+    "triangles": 27044,
+    "file_size": 320488,
+    "original_format": "GLB",
+    "license": "CC0-1.0",
+    "author": "CADmium",
+    "glb_path": "/models/gear-pump.glb"
+  }
+]

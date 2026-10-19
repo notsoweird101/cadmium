@@ -1,0 +1,100 @@
+# CADmium — Engineering, unfolded.
+
+A visual-first CAD viewing platform, built alongside the existing workspace apps without modifying them. Original art direction: deep olive/near-black, warm machined metal, pale sage typography, and molten orange. The six-chapter story borrows only the idea of continuous cinematic scroll from Resn's [Pioneer experience](https://www.awwwards.com/resns-pioneer-corn-revolutionized-wins-site-of-the-month-july-2020.html), not its branding, assets, words, or code.
+
+## Run
+
+Requires Node.js 20.9+ (tested with Node 24).
+
+```sh
+cd cadmium
+npm install
+npm run dev
+```
+
+Open **[localhost:5175](http://localhost:5175)**. No credentials are needed for the story, sample catalog, or guest viewer.
+
+The supplied database connection is verified, all six originals are seeded, and a production instance is running locally with isolated build output. [Current connection report](artifacts/verification/supabase/VERIFIED.md): **71 live checks passed**, including browser sign-in, saved collections, private/unlisted access and complete file deletion. Use email/password for now; the Google provider correction below is still required. This link is local, not a public deployment.
+
+When running parallel development sessions, use `CADMIUM_DIST_DIR=.next-verified npm run build` followed by `CADMIUM_DIST_DIR=.next-verified npm start` so another build does not replace the serving instance's output. The default build commands below still work for a single session.
+
+```sh
+npm run build
+npm start
+npm test
+npm run typecheck
+npm run test:e2e  # requires a running app and Playwright Chromium
+```
+
+For production-build testing on a second port, run `npx next start --port 5176`, then `TEST_BASE_URL=http://localhost:5176 npm run test:e2e`.
+
+## What is implemented
+
+- **Landing:** one fixed R3F canvas; Lenis + one scrubbed GSAP master timeline; explicit Catmull-Rom camera/target curves; camera-only parallax; exploded planetary assembly; SDF wordmark with stepped shader reveal, sampled-outline particles and instanced connectors; focal-distance point particles; live capped section sweep; drag/flick spur train with correct ratios and damped inertia; footer before an optional seamless scroll reset; keyboard-trapped menu with shader-based scene blur/darken. Reduced motion disables the camera choreography, parallax and loop. A local poster is displayed while the hero initializes.
+- **Explore:** six samples, local pre-rendered thumbnails, on-hover 3D previews, search, category filters, sort, dark/light theme. When configured, reads up to 100 public community models from Supabase. Unlisted models are excluded from enumeration.
+- **Viewer:** local or signed GLB loading with byte progress; camera-controls orbit/pan/zoom; view cube and keyboard-focusable view buttons; double-click surface recenter; select/frame/highlight, hide/isolate/show-all; animated explode; X/Y/Z section slider with stencil caps; two-point triangle-vertex/edge snapping and mm labels; realistic/clay/wireframe/X-ray/edges; original/steel/aluminum/brass/plastic/carbon materials; ratio-correct spur/planetary animation; turntable; PNG screenshot; fullscreen; metadata; authenticated saves and owner annotations. Mobile drawers and aspect-aware framing preserve viewport space. Idle platform viewports render on demand.
+- **Conversion:** local OpenCascade WASM in a dedicated worker, plus Three.js format loaders and a separate optimization worker; STEP/STP, IGES/IGS, BREP, STL, OBJ, PLY, 3MF, FBX and self-contained glTF/GLB dispatch paths; Meshopt GLB output; offscreen thumbnail; source-unit selection; clear errors and cancellation timeout. STEP uses its embedded units and converts to mm. Numeric STL/OBJ/PLY units default to mm; glTF defaults to meters. Conversion labels are milestone progress, not invented per-triangle percentages.
+- **Accounts/storage code:** email/password, magic-link and Google flows; callback exchange; upload metadata, private by default; original + GLB + thumbnail storage via signed upload URLs; server-side signature/size checks; atomic ten-upload-per-hour reservation; dashboard editing, visibility, deletion and share links; private/unlisted/public authorization, 60-second model download URLs and private buckets.
+
+## Connect Supabase deliberately
+
+The local environment is now connected to the user's Supabase project, and the setup SQL has been installed. **Email/password sign-in and real STEP/STL uploads passed live verification**, including private-access isolation. See the [auth/upload report](artifacts/verification/AUTH-UPLOAD-VERIFIED.md), [56-check live results](artifacts/verification/live-auth-upload.json), and [6-check callback results](artifacts/verification/auth-callback.json).
+
+**Google remains blocked by `redirect_uri_mismatch`.** Add `https://airyqfgsjiecweafrnie.supabase.co/auth/v1/callback` to the configured Google OAuth client's Authorized redirect URIs. Supabase accepts the app callback; Google's callback registration is the remaining provider-side action. SMTP/inbox delivery is not certified.
+
+The current [setup.sql](supabase/setup.sql) is rerunnable: it reuses compatible types/tables/indexes, refreshes only CADmium's named policies/functions/trigger, and preserves users and uploaded records. Two consecutive executions were verified against the configured database without changing existing records or storage objects: [replay results](artifacts/verification/setup-replay.json). If an older SQL Editor tab reports `model_visibility already exists`, replace its contents with this updated file. Do not drop the type or tables.
+
+For initial setup:
+
+1. Create a **separate** Supabase project for CADmium. Do not reuse the existing apps' databases or credentials.
+2. Copy [.env.example](.env.example) to `.env.local`; provide the URL, anon key, and server-only service-role key. Never put the service-role key in a `NEXT_PUBLIC_` variable.
+3. Run the rerunnable [setup.sql](supabase/setup.sql), or apply all three historical migrations once in order. Historical migrations are not intended for manual replay; use the setup file when repairing or rerunning setup:
+   - [001 — schema, private bucket, RLS and upload quota](supabase/migrations/001_cadmium.sql)
+   - [002 — non-enumerable unlisted access and immutable asset paths](supabase/migrations/002_access_hardening.sql)
+   - [003 — existing-profile backfill and explicit grants](supabase/migrations/003_existing_profiles_and_grants.sql)
+4. Enable email authentication, configure production SMTP, and enable/configure Google OAuth. Allow `http://localhost:5175/auth/callback` and the corresponding HTTPS production callback in Supabase's redirect settings.
+5. Run `npm run seed` explicitly. The [seed script](scripts/seed-supabase.ts) creates a CADmium system account and upserts six public model records with their actual GLBs and thumbnails. It is never run automatically by app startup or builds.
+6. Restart the app after changing environment variables.
+
+The optional server-only `DATABASE_URL` enables `npm run db:check`, a read-only TLS-verified inspection of the existing schema. The application itself uses the Supabase API URL and keys. `npm run test:live` explicitly creates and cleans up disposable test accounts/files; never run it concurrently with another live integration script. [Latest live results](artifacts/verification/supabase/live-results.json).
+
+### Access boundaries
+
+The browser has no generic storage INSERT policy and cannot change immutable asset-path columns. Only an authenticated, rate-limited reservation issues signed upload tokens; finalize rechecks stored file bytes before inserting a model. Model lists reveal public or owned models only. An exact-ID RPC authorizes public/unlisted/owned models; the server only signs files **after** that authorization. An unknown or another user's private UUID returns a uniform not-found response. Model responses use `private, no-store`. Already-issued signed URLs remain valid until expiration.
+
+The [live integration script](scripts/verify-live-auth-upload.ts) tested two real accounts: owner uploads/downloads, denial to another user and guests, direct table/storage RLS, public/unlisted visibility, saves, annotation ownership, forged-file rejection and quota enforcement. Temporary accounts and files were cleaned up. Run it explicitly with `node --env-file=.env.local --import tsx scripts/verify-live-auth-upload.ts --run-live` when re-verification is needed; it performs temporary remote writes and must not be run concurrently. [Read-only auth configuration check](scripts/check-auth-config.ts) reports schema/provider readiness without printing credentials.
+
+## Assets & source
+
+- [Procedural generator](src/lib/geometry.ts): analytic involute flanks, mm parameters, named parts, explode vectors and kinematic ratios. The original six sample assets are dedicated to CC0; [license](public/models/LICENSE.txt).
+- [Compressed asset manifest](public/models/manifest.json): generated triangle/part counts, measured bounds and actual byte sizes.
+- `npm run generate:samples` regenerates GLBs. With the app running, `npm run generate:thumbnails` renders its real browser models through the no-index render route.
+- Fonts are local Space Grotesk and IBM Plex Mono; their OFL licenses are retained under the fonts folder. OpenCascade JS/WASM and decoder assets are served locally, with their license files preserved.
+- Shader post-processing has no depth-of-field pass and no chromatic aberration. No stock product images or proprietary vendor CAD were substituted for the six samples.
+
+## Verification
+
+Read the [current verification status](artifacts/verification/STATUS.md) for confirmed runs, interrupted checks, and unverified acceptance criteria. The final build and desktop visual probe passed with zero captured browser errors, but severe host load interrupted the full interaction-suite rerun.
+
+- The final production Next.js build and TypeScript checks passed.
+- 25 unit tests: sample geometry, gear ratios, file validation and safe authentication return paths. Live authentication/upload and callback reports are linked above.
+- [Browser tests](tests/browser/platform.spec.ts): navigation/menu, catalog, all sample loads, viewer actions, guest gating, auth disclosure, themes, reduced motion and mobile overflow.
+- [Conversion probe](scripts/verify-conversion.ts): real Web Workers converting an STL fixture and an existing local STEP fixture, plus explicit rejection of forged STEP. It reads the original CAD fixture without modifying or uploading it. [Results](artifacts/verification/conversion-results.json).
+- [Visual verification script](scripts/visual-check.ts) and screenshots are kept in the verification artifact folder.
+
+The browser runner uses SwiftShader in headless Chromium for functional checks. Those timings are **not** representative GPU frame-rate measurements. A Lighthouse >=80 score and sustained 60 fps are not claimed without an actual benchmark report.
+
+## Remaining work / scope boundaries
+
+This is a substantial working first implementation, not a claim that every production acceptance criterion has been certified.
+
+- The hero uses local PBR lighting/reflections, **not** the requested 3–4 Blender/Cycles lighting bakes. Its camera uses the explicitly allowed curve fallback. A true baked-texture blend pipeline remains asset-production work.
+- Large-model progressive mesh simplification/LOD streaming, a complete KTX2 texture pipeline, and broader complex-FBX/3MF/IGES fixture coverage remain. Conversion rejects external texture/buffer references instead of silently loading unknown remote dependencies. Draco source conversion is not currently configured in the conversion worker; the viewer has a local Draco decoder.
+- The viewer shows the named mesh leaves under an assembly root; a fully expandable nested assembly tree is a future refinement. Assembly legend labels are HTML rather than individually tracked 3D callouts. Render-mode material changes ease, but there is no dual-render cross-fade for wireframe topology.
+- Measurements are tessellated-surface measurements, not exact analytic B-rep metrology. Stencil section caps assume closed, consistently wound meshes. The slider positions the section plane; an in-canvas translation gizmo is not yet included.
+- Gears are educational visualization assets, not production-certified components. Root fillets, conjugate bevel/worm contact, bearing grooves, hardware fits and collision/strength validation are not manufacturing-verified.
+- Before public launch: fix Google's authorized redirect URI and verify real consent, verify SMTP/inbox delivery, add expiring orphan-upload cleanup, complete account deletion/export and operator contact details, abuse/virus scanning, expanded accessibility/assistive-technology checks and measured Lighthouse/GPU performance.
+
+## Project boundaries
+
+All application implementation lives here. Only the workspace overview was updated outside this folder. Existing PartShelf, FlowType and CAD source were preserved. Remote verification deliberately created temporary users/files in the configured CADmium Supabase project and removed them afterward. No unrelated databases or credentials were changed.

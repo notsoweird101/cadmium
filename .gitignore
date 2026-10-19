@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.next-*/
+.env*
+!.env.example
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vercel/
+.DS_Store
+*.log
+# Local verification may contain auth/network captures; do not publish them.
+artifacts/verification/
