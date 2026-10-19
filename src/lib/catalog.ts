@@ -4,6 +4,7 @@ export type ModelRecord = {
   kind?: SampleKind; tags: string[]; parts: number; dimensions: [number, number, number];
   color: string; featured?: boolean; glb_path?: string; original_path?: string;
   original_format?: string; file_size?: number; tri_count?: number; part_count?: number; owner_id?: string;
+  source_files?: import('./assembly-input').StoredSource[];
   visibility?: 'private' | 'unlisted' | 'public'; created_at?: string; thumbnail_path?: string; thumbnail_url?: string;
 };
 
@@ -30,6 +31,6 @@ export const samples: ModelRecord[] = [
     category: 'Assemblies', tags: ['Assemblies', 'Gears'], parts: 8, dimensions: [152, 98, 65], color: '#859991' },
 ];
 export const findSample = (id: string) => samples.find(m => m.id === id);
-export const formats = ['STEP', 'STP', 'IGES', 'IGS', 'BREP', 'STL', 'OBJ', 'PLY', '3MF', 'FBX', 'GLTF', 'GLB'];
+export const formats = ['STEP', 'STP', 'IGES', 'IGS', 'BREP', 'STL', 'OBJ', 'PLY', '3MF', 'FBX', 'GLTF', 'GLB', 'F3D'];
 export const maxUploadBytes = 100 * 1024 * 1024;
 export const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

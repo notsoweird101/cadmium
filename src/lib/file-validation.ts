@@ -1,7 +1,7 @@
 import { formats, maxUploadBytes } from './catalog';
 export function extensionOf(name: string) { return name.split('.').pop()?.toUpperCase() ?? ''; }
 export function validateFile(name: string, size: number) {
-  if (!formats.includes(extensionOf(name))) throw new Error('Unsupported format. Choose STEP, IGES, BREP, STL, OBJ, PLY, 3MF, FBX, or glTF.');
+  if (!formats.includes(extensionOf(name))) throw new Error('Unsupported format. Choose STEP, IGES, BREP, STL, OBJ, PLY, 3MF, FBX, glTF or F3D (Autodesk conversion required).');
   if (!Number.isFinite(size) || size <= 0) throw new Error('The file is empty.');
   if (size > maxUploadBytes) throw new Error('This file exceeds the 100 MB limit.');
 }
@@ -20,6 +20,9 @@ export function validateSignature(ext: string, bytes: Uint8Array, total: number)
     case 'OBJ': valid = /^(v|vn|vt|f|o|g|mtllib)\s+/m.test(text); break;
     case 'PLY': valid = text.startsWith('ply') && /format (ascii|binary_little_endian|binary_big_endian)/.test(text); break;
     case '3MF': valid = starts(0x50, 0x4b, 0x03, 0x04); break;
+    // ZIP magic is a preliminary container check only. Autodesk must validate
+    // native F3D semantics; the browser never pretends to parse this archive.
+    case 'F3D': valid = starts(0x50, 0x4b, 0x03, 0x04); break;
     case 'FBX': valid = text.startsWith('Kaydara FBX Binary') || /FBXHeaderExtension\s*:|; FBX/.test(text); break;
   }
   if (!valid) throw new Error(`The file contents do not match the .${ext.toLowerCase()} extension, or the file is damaged.`);

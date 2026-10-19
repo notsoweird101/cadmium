@@ -36,6 +36,19 @@ For production-build testing on a second port, run `npx next start --port 5176`,
 
 ## What is implemented
 
+The [assembly/community release guide](FEATURES-ASSEMBLIES-COMMUNITY.md) describes
+multi-file uploads (up to 32 files, 100 MiB total), per-source placement, combined
+preview and original ZIP downloads; consistent all-component X-ray; editable
+usernames/display names/bios; People search, public profiles and follow/unfollow.
+Existing users choose their public username in `/settings`. Public profiles never
+enumerate private/unlisted models. Migration 004 adds these features without
+replacing existing accounts or model records.
+
+Native `.f3d` cloud conversion is **prepared but not enabled or verified**: it needs
+server-side Autodesk APS credentials/entitlements and a real-file test. The UI
+states this explicitly, requires consent when configured, and never pretends the
+browser can parse native Fusion archives. Standard-format uploads remain local.
+
 - **Landing:** one fixed R3F canvas; Lenis + one scrubbed GSAP master timeline; explicit Catmull-Rom camera/target curves; camera-only parallax; exploded planetary assembly; SDF wordmark with stepped shader reveal, sampled-outline particles and instanced connectors; focal-distance point particles; live capped section sweep; drag/flick spur train with correct ratios and damped inertia; footer before an optional seamless scroll reset; keyboard-trapped menu with shader-based scene blur/darken. Reduced motion disables the camera choreography, parallax and loop. A local poster is displayed while the hero initializes.
 - **Explore:** six samples, local pre-rendered thumbnails, on-hover 3D previews, search, category filters, sort, dark/light theme. When configured, reads up to 100 public community models from Supabase. Unlisted models are excluded from enumeration.
 - **Viewer:** local or signed GLB loading with byte progress; camera-controls orbit/pan/zoom; view cube and keyboard-focusable view buttons; double-click surface recenter; select/frame/highlight, hide/isolate/show-all; animated explode; X/Y/Z section slider with stencil caps; two-point triangle-vertex/edge snapping and mm labels; realistic/clay/wireframe/X-ray/edges; original/steel/aluminum/brass/plastic/carbon materials; ratio-correct spur/planetary animation; turntable; PNG screenshot; fullscreen; metadata; authenticated saves and owner annotations. Mobile drawers and aspect-aware framing preserve viewport space. Idle platform viewports render on demand.
@@ -58,6 +71,7 @@ For initial setup:
    - [001 — schema, private bucket, RLS and upload quota](supabase/migrations/001_cadmium.sql)
    - [002 — non-enumerable unlisted access and immutable asset paths](supabase/migrations/002_access_hardening.sql)
    - [003 — existing-profile backfill and explicit grants](supabase/migrations/003_existing_profiles_and_grants.sql)
+   - Then apply [004 — multi-file assemblies, profiles/follows and F3D jobs](supabase/migrations/004_assemblies_profiles_follows.sql) after either the consolidated setup or historical migrations. The consolidated setup currently covers 001–003 only.
 4. Enable email authentication, configure production SMTP, and enable/configure Google OAuth. Allow `http://localhost:5175/auth/callback` and the corresponding HTTPS production callback in Supabase's redirect settings.
 5. Run `npm run seed` explicitly. The [seed script](scripts/seed-supabase.ts) creates a CADmium system account and upserts six public model records with their actual GLBs and thumbnails. It is never run automatically by app startup or builds.
 6. Restart the app after changing environment variables.

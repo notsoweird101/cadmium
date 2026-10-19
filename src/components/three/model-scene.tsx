@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
+import { xrayStyle } from '@/lib/render-material';
 export type RenderMode = 'realistic' | 'clay' | 'wireframe' | 'xray' | 'edges';
 export type MaterialPreset = 'original' | 'steel' | 'aluminum' | 'brass' | 'plastic' | 'carbon';
 export type PartInfo = { id: string; name: string; dimensions: number[]; mesh: THREE.Mesh };
@@ -55,7 +56,7 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
   }, [part, index]);
   const color = useMemo(() => mode === 'clay' ? new THREE.Color('#bfc5c1') : preset === 'original' ? local.color : new THREE.Color(materialColors[preset]), [mode, preset, local]);
   useFrame((_, delta) => {
-    if (!ref.current || !mat.current) return;
+    if (!ref.current) return;
     delta = Math.min(delta, .05);
     if (playing) phase.current += delta * .6;
     const target = local.position.clone();
@@ -66,19 +67,18 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
     ref.current.rotation.copy(local.base);
     const axis = part.mesh.userData.axis ?? 'z';
     if (axis === 'x') ref.current.rotation.x += rotation; else ref.current.rotation.z += rotation;
-    mat.current.color.lerp(color, 1 - Math.exp(-8 * delta));
-    mat.current.opacity = THREE.MathUtils.damp(mat.current.opacity, mode === 'xray' ? .22 : 1, 10, delta);
-    if (playing || ref.current.position.distanceToSquared(target) > .0001 || Math.abs(mat.current.opacity - (mode === 'xray' ? .22 : 1)) > .001 || Math.abs(mat.current.color.r - color.r) + Math.abs(mat.current.color.g - color.g) + Math.abs(mat.current.color.b - color.b) > .003) invalidate();
+    if (mat.current) mat.current.color.lerp(color, 1 - Math.exp(-8 * delta));
+    if (playing || ref.current.position.distanceToSquared(target) > .0001 || (mat.current && Math.abs(mat.current.color.r - color.r) + Math.abs(mat.current.color.g - color.g) + Math.abs(mat.current.color.b - color.b) > .003)) invalidate();
   });
   return <mesh ref={ref} name={`cadmium-part:${part.id}`} userData={{ partId: part.id, displayName: part.name }} geometry={part.mesh.geometry} scale={local.scale} position={local.position} rotation={local.base} visible={!hidden}
     onPointerMove={e => { if (e.buttons || performance.now() < (hoverBlockedUntil?.current ?? 0)) return; e.stopPropagation(); onHover?.(part.id); }} onPointerOut={() => onHover?.(null)}
     onClick={e => { if (e.delta > 3) return; e.stopPropagation(); if (onPoint) onPoint({ point: e.point, mesh: e.object as THREE.Mesh, faceIndex: e.faceIndex, normal: e.face?.normal }); else onSelect?.(part.id); }}>
-    <meshStandardMaterial ref={mat} color={local.color} metalness={mode === 'clay' || preset === 'plastic' ? .05 : preset === 'original' ? local.original.metalness ?? .7 : .87} roughness={mode === 'clay' ? .8 : preset === 'carbon' ? .5 : preset === 'original' ? local.original.roughness ?? .3 : .3}
+    {mode === 'xray' ? <meshBasicMaterial {...xrayStyle} color={active ? '#f0bd91' : hovered ? '#a4d5df' : xrayStyle.color} clippingPlanes={clipping} /> : <meshStandardMaterial ref={mat} color={local.color} metalness={mode === 'clay' || preset === 'plastic' ? .05 : preset === 'original' ? local.original.metalness ?? .7 : .87} roughness={mode === 'clay' ? .8 : preset === 'carbon' ? .5 : preset === 'original' ? local.original.roughness ?? .3 : .3}
       map={preset === 'original' && mode === 'realistic' ? local.original.map : null} normalMap={preset === 'original' ? local.original.normalMap : null} roughnessMap={preset === 'original' ? local.original.roughnessMap : null} metalnessMap={preset === 'original' ? local.original.metalnessMap : null} vertexColors={preset === 'original' && Boolean(part.mesh.geometry.attributes.color)}
-      wireframe={mode === 'wireframe'} transparent={mode === 'xray'} depthWrite={mode !== 'xray'} clippingPlanes={clipping} clipShadows
-      emissive={active ? '#df612e' : hovered ? '#af784a' : '#000000'} emissiveIntensity={active ? .18 : .07} />
+      wireframe={mode === 'wireframe'} depthWrite clippingPlanes={clipping} clipShadows
+      emissive={active ? '#df612e' : hovered ? '#af784a' : '#000000'} emissiveIntensity={active ? .18 : .07} />}
     {/* Highlight the actual surface only. Expanded silhouette meshes are unit-
         dependent and can engulf meter-based GLBs while orbiting or zooming. */}
-    {(mode === 'edges' || mode === 'xray') && <Edges threshold={25} color={mode === 'xray' ? '#91c1c2' : '#273334'} clippingPlanes={clipping} raycast={() => {}} />}
+    {(mode === 'edges' || mode === 'xray') && <Edges threshold={25} color={mode === 'xray' ? '#91c1c2' : '#273334'} transparent={mode === 'xray'} opacity={mode === 'xray' ? .28 : 1} depthWrite={mode !== 'xray'} depthTest={mode !== 'xray'} clippingPlanes={clipping} raycast={() => {}} />}
   </mesh>;
 }

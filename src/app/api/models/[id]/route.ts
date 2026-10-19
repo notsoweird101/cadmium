@@ -17,10 +17,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401, headers });
     // Ownership and immutable paths come from the database, never request JSON.
     // Capture and delete under the user's RLS before privileged file cleanup.
-    const { data: record, error } = await client.from('models').delete().eq('id', id).eq('owner_id', user.id).select('original_path,glb_path,thumbnail_path').maybeSingle();
+    const { data: record, error } = await client.from('models').delete().eq('id', id).eq('owner_id', user.id).select('original_path,glb_path,thumbnail_path,source_files').maybeSingle();
     if (error) throw error;
     if (!record) return NextResponse.json({ error: 'Model not found.' }, { status: 404, headers });
-    const paths = [...new Set([record.original_path, record.glb_path, record.thumbnail_path].filter((path): path is string => typeof path === 'string' && path.startsWith(`${user.id}/`)))];
+    const paths = [...new Set([record.original_path, record.glb_path, record.thumbnail_path, ...(record.source_files ?? []).map((f: { path: string }) => f.path)].filter((path): path is string => typeof path === 'string' && path.startsWith(`${user.id}/`)))];
     // Browser storage SELECT authorization disappears with the metadata row.
     // Server-side cleanup can still remove these exact, owner-verified paths.
     let cleanupPending = false;
@@ -42,7 +42,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (error || !data?.[0]) return NextResponse.json({ error: 'Model not found, or you do not have access.' }, { status: 404 });
     const record = data[0], admin = storageAdmin();
     const sign = async (path: string, download = false) => { const { data, error } = await admin.storage.from('models').createSignedUrl(path, 60, download ? { download: true } : undefined); if (error) throw error; return data.signedUrl; };
-    const [glbUrl, originalUrl, notes, profile] = await Promise.all([sign(record.glb_path), sign(record.original_path, true), admin.from('annotations').select('*').eq('model_id', id), admin.from('profiles').select('username').eq('id', record.owner_id).single()]);
-    return NextResponse.json({ record, glbUrl, originalUrl, annotations: notes.data ?? [], uploader: profile.data?.username ?? 'Maker' }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const [glbUrl, originalUrl, notes, profile, sources] = await Promise.all([sign(record.glb_path), sign(record.original_path, true), admin.from('annotations').select('*').eq('model_id', id), admin.from('profiles').select('username,handle').eq('id', record.owner_id).single(), Promise.all((record.source_files ?? []).map(async (file: { name: string; path: string }) => ({ ...file, url: await sign(file.path, true) })))]);
+    return NextResponse.json({ record, glbUrl, originalUrl, sources, annotations: notes.data ?? [], uploader: profile.data?.username ?? 'Maker', uploaderHandle: profile.data?.handle ?? null }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch { return NextResponse.json({ error: 'The file is temporarily unavailable. Please try again.' }, { status: 503 }); }
 }

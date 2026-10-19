@@ -21,6 +21,7 @@ export default function ModelViewer({ id }: { id: string }) {
   const [record, setRecord] = useState<ModelRecord | null>(sample ?? null);
   const [url, setUrl] = useState<string | null>(sample ? `/models/${id}.glb` : null);
   const [recordError, setRecordError] = useState('');
+  const [uploader,setUploader] = useState<{name:string;handle:string|null}>({name:'Maker',handle:null});
   const { parts, progress, error } = useModel(url);
   const { user, notify } = useApp();
   const [selected, select] = useState<string | null>(null), [hovered, hover] = useState<string | null>(null), [hidden, setHidden] = useState(new Set<string>());
@@ -51,6 +52,7 @@ export default function ModelViewer({ id }: { id: string }) {
       const data = await response.json(); if (cancelled) return;
       if (!response.ok) { setRecordError(data.error); return; }
       setRecord(data.record as ModelRecord); setUrl(data.glbUrl); setAnnotations(data.annotations ?? []);
+      setUploader({name:data.uploader,handle:data.uploaderHandle});
     }).catch(() => { if (!cancelled) setRecordError('The model could not be loaded. Check your connection and try again.'); });
     return () => { cancelled = true; };
   }, [id, sample]);
@@ -84,9 +86,17 @@ export default function ModelViewer({ id }: { id: string }) {
     if (result.error) notify(`Could not save: ${result.error.message}`); else { setSaved(!saved); notify(saved ? 'Removed from your saved models.' : 'Saved to your workspace.'); }
   }
   async function download(original = false) {
-    setDownloadOpen(false); let downloadUrl = `/models/${id}.glb`;
-    if (!sample) { const response = await fetch(`/api/models/${id}`, { cache: 'no-store' }); const data = await response.json(); if (!response.ok) { notify(data.error ?? 'You do not have permission to download this file.'); return; } downloadUrl = original ? data.originalUrl : data.glbUrl; }
-    const a = document.createElement('a'); a.href = downloadUrl; a.download = `${record?.title ?? 'model'}.${original ? record?.original_format?.toLowerCase() ?? 'glb' : 'glb'}`; a.click();
+    setDownloadOpen(false);
+    try {
+      let downloadUrl = `/models/${id}.glb`;
+      if (!sample) {
+        const response = await fetch(`/api/models/${id}`, { cache: 'no-store' }); const data = await response.json();
+        if (!response.ok) throw Error(data.error ?? 'You do not have permission to download this file.');
+        if(original && data.sources?.length>1){notify('Preparing original files and placement manifest…');const {downloadSources}=await import('@/lib/download-sources');await downloadSources(record?.title??'assembly',data.sources);return;}
+        downloadUrl = original ? data.originalUrl : data.glbUrl;
+      }
+      const a = document.createElement('a'); a.href = downloadUrl; a.download = `${record?.title ?? 'model'}.${original ? record?.original_format?.toLowerCase() ?? 'glb' : 'glb'}`; a.click();
+    } catch(e) { notify((e as Error).message); }
   }
   function screenshot() { if (!renderer.current) return; const a = document.createElement('a'); a.href = renderer.current.domElement.toDataURL('image/png'); a.download = `${id}-cadmium.png`; a.click(); notify('Your view, captured. PNG downloaded.'); }
   async function addNote() {
@@ -122,7 +132,7 @@ export default function ModelViewer({ id }: { id: string }) {
         <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [8, 6, 10], fov: 36, near: .05, far: 500 }} gl={{ antialias: true, stencil: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; renderer.current = gl; gl.setClearColor('#141a1c', 1); }} fallback={<div className="webgl-fallback"><img src={`/images/${sample?.id ?? 'planetary-gearbox'}.png`} alt={record?.title ?? 'Mechanical model'} /><p>WebGL is unavailable. Enable hardware acceleration to interact with this model.</p></div>}>
           <Studio />
           <Suspense fallback={null}><ModelScene parts={parts} selected={selected} hovered={hovered} hidden={hidden} explode={explode} mode={mode} preset={preset} playing={playing && !section} clipping={section ? [plane] : undefined} onSelect={pick} onHover={hover} onPoint={measure || annotate ? pointHandler : undefined} scale={scale} hoverBlockedUntil={hoverBlockedUntil} />
-          {section && <SectionCap parts={parts} plane={plane} axis={axis} offset={offset} hidden={hidden} explode={explode} scale={scale} />}
+          {section && mode !== 'xray' && <SectionCap parts={parts} plane={plane} axis={axis} offset={offset} hidden={hidden} explode={explode} scale={scale} />}
           {grid && <Grid position={[0, -4.3, 0]} args={[30, 30]} cellSize={1} sectionSize={5} cellColor="#293336" sectionColor="#3a4649" fadeDistance={35} infiniteGrid />}
           {points.map((p, i) => <mesh key={i} position={p}><sphereGeometry args={[.04, 16, 12]} /><meshBasicMaterial color="#ff9668" depthTest={false} /></mesh>)}
           {points.length === 2 && <><Line points={points} color="#ff9668" lineWidth={1.5} dashed dashSize={.1} gapSize={.04} /><Html center position={points[0].clone().add(points[1]).multiplyScalar(.5)}><span className="measurement-label">{(points[0].distanceTo(points[1]) / scale).toFixed(2)} mm</span></Html></>}
@@ -158,7 +168,7 @@ export default function ModelViewer({ id }: { id: string }) {
         <section className="property-section"><div className="property-label">Section analysis <button className={`switch ${section ? 'on' : ''}`} role="switch" aria-checked={section} aria-label="Enable section plane" onClick={() => { setSection(!section); setPlaying(false); }}><span /></button></div><p className="property-description">Look beyond the surface.</p><div className={`section-controls ${!section ? 'dimmed' : ''}`}><div className="axis-buttons">{(['x','y','z'] as const).map(a => <button key={a} className={axis === a ? 'active' : ''} onClick={() => { setAxis(a); setSection(true); setPlaying(false); }}>{a.toUpperCase()}</button>)}</div><input type="range" aria-label="Section plane position" min="0" max="100" value={cut} onChange={e => { setCut(Number(e.target.value)); setSection(true); setPlaying(false); }} /><div className="range-ends"><span>Plane position</span><span>{cut}%</span></div></div></section>
         <section className="property-section"><div className="property-label">Model dimensions <span>mm</span></div><div className="dimension-values">{['X','Y','Z'].map((a, i) => <div key={a}><span>{a}</span><strong>{bbox[i]}</strong></div>)}</div></section>
         <button className="annotation-button" onClick={() => { if (!user) router.push('/sign-in'); else if (record?.owner_id !== user.id) notify('Only the model owner can pin annotations.'); else { setAnnotate(!annotate); setMeasure(false); } }}><MessageSquarePlus size={16} /> Add annotation <span>+</span></button>
-        <div className="model-attribution"><div className="avatar">C</div><div><strong>{sample ? 'CADmium originals' : 'Community model'}</strong><span>{sample ? 'CC0 · Free to explore & use' : `Added ${new Date(record?.created_at ?? Date.now()).toLocaleDateString()}`}</span></div></div>
+        <div className="model-attribution"><div className="avatar">C</div><div><strong>{sample ? 'CADmium originals' : uploader.handle ? <Link href={`/users/${uploader.handle}`}>{uploader.name} ↗</Link> : uploader.name}</strong><span>{sample ? 'CC0 · Free to explore & use' : `Added ${new Date(record?.created_at ?? Date.now()).toLocaleDateString()}`}</span></div></div>
       </aside>
     </div>
     {(info || help || pendingNote) && <div className="modal-backdrop" onClick={() => { setInfo(false); setHelp(false); setPendingNote(null); }}><section className="modal" role="dialog" aria-modal="true" aria-label={help ? 'Viewer controls' : pendingNote ? 'Add annotation' : 'Model information'} onClick={e => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={() => { setInfo(false); setHelp(false); setPendingNote(null); }}><X size={20} /></button>{pendingNote ? <><span className="eyebrow">LEAVE A LITTLE CONTEXT</span><h2>Pin your thinking.</h2><textarea autoFocus value={note} onChange={e => setNote(e.target.value)} maxLength={2000} placeholder="What's important about this point?" /><button className="button primary" onClick={addNote} disabled={!note.trim()}>Save annotation <ArrowUpRight size={17} /></button></> : help ? <><span className="eyebrow">A LITTLE GUIDANCE</span><h2>Make it your view.</h2><dl className="info-list"><dt>Orbit</dt><dd>Left-click + drag</dd><dt>Pan</dt><dd>Right-click + drag</dd><dt>Zoom</dt><dd>Scroll / pinch</dd><dt>Recenter</dt><dd>Double-click a surface</dd><dt>Select</dt><dd>Click a part or tree row</dd><dt>Preset views</dt><dd>View cube / labeled buttons</dd><dt>Keyboard</dt><dd>Tab through all tools, Enter to activate; arrow keys adjust sliders</dd></dl></> : <><span className="eyebrow">THE DETAILS</span><h2>{record?.title}</h2><p>{record?.description}</p><dl className="info-list"><dt>Format</dt><dd>{record?.original_format ?? 'GLB'}</dd><dt>File size</dt><dd>{record?.file_size ? formatBytes(record.file_size) : '—'}</dd><dt>Triangles</dt><dd>{Math.round(stats.triangles).toLocaleString()}</dd><dt>Parts</dt><dd>{parts.length}</dd><dt>Bounding box</dt><dd>{bbox.join(' × ')} mm</dd><dt>License</dt><dd>{sample ? 'CC0-1.0 · CADmium original' : 'Uploader retains rights'}</dd></dl>{sample && <p className="disclaimer">Educational visualization, not manufacturing-certified CAD. Inspect the mechanism, not a production fit.</p>}</>}</section></div>}

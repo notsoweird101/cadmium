@@ -14,6 +14,8 @@ import { dedup, prune, meshopt } from '@gltf-transform/functions';
 import { DOMParser } from 'linkedom/worker';
 import { validateSignature, validateFile, extensionOf } from '../lib/file-validation';
 import { inspectGroup } from '../lib/geometry';
+import { validateSources, type SourceInput } from '../lib/assembly-input';
+import { placeAssemblySource, centerAssembly } from '../lib/assembly-geometry';
 // 3MF is XML inside ZIP. DOMParser is provided in workers; no renderer on the UI thread.
 Object.assign(globalThis, { DOMParser });
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -40,14 +42,20 @@ function cadConvert(buffer: ArrayBuffer, ext: string): Promise<THREE.Group> {
     cad.postMessage({ buffer, ext }, [buffer]);
   });
 }
-worker.onmessage = async ({ data }: MessageEvent<{ buffer: ArrayBuffer; filename: string; unit: string }>) => {
+type ConversionSource = SourceInput & { buffer: ArrayBuffer };
+worker.onmessage = async ({ data }: MessageEvent<{ buffer: ArrayBuffer; filename: string; unit: string; files?: ConversionSource[] }>) => {
   try {
-    const { buffer, filename, unit } = data, ext = extensionOf(filename);
-    validateFile(filename, buffer.byteLength); validateSignature(ext, new Uint8Array(buffer).subarray(0, 65536), buffer.byteLength);
+    const inputs = data.files ?? [{ buffer: data.buffer, name: data.filename, size: data.buffer.byteLength, unit: data.unit, translation: [0,0,0], rotation: [0,0,0] } as ConversionSource];
+    const sources = validateSources(inputs);
     worker.postMessage({ type: 'progress', progress: 8, stage: 'Checking file and geometry' });
+    const group = new THREE.Group(); group.name = inputs.length > 1 ? 'Multi-file assembly' : inputs[0].name.replace(/\.[^.]+$/, '');
+    for (let sourceIndex = 0; sourceIndex < inputs.length; sourceIndex++) {
+    const { buffer } = inputs[sourceIndex], input = sources[sourceIndex], filename = input.name, unit = input.unit, ext = extensionOf(filename);
+    validateFile(filename, buffer.byteLength); validateSignature(ext, new Uint8Array(buffer).subarray(0, 65536), buffer.byteLength);
+    if (ext === 'F3D') throw new Error('F3D needs Autodesk cloud conversion before local model preparation.');
+    worker.postMessage({ type: 'progress', progress: 10 + 45 * sourceIndex / inputs.length, stage: `Converting ${sourceIndex + 1}/${inputs.length}: ${filename}` });
     const manager = new THREE.LoadingManager();
     manager.setURLModifier(url => { if (url.startsWith('data:') || url.startsWith('blob:')) return url; throw new Error('This model references external files. Pack textures and buffers into one GLB, or upload a self-contained file.'); });
-    const group = new THREE.Group(); group.name = filename.replace(/\.[^.]+$/, '');
     let loaded: THREE.Object3D;
     if (['STEP','STP','IGES','IGS','BREP'].includes(ext)) loaded = await cadConvert(buffer, ext);
     else if (ext === 'GLB' || ext === 'GLTF') { const gltf = await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, ''); loaded = gltf.scene; }
@@ -56,8 +64,9 @@ worker.onmessage = async ({ data }: MessageEvent<{ buffer: ArrayBuffer; filename
     else if (ext === '3MF') loaded = new ThreeMFLoader(manager).parse(buffer);
     else { const geometry = ext === 'STL' ? new STLLoader().parse(buffer) : new PLYLoader().parse(buffer); geometry.computeVertexNormals(); loaded = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#a8b2ae', metalness: .6, roughness: .35, vertexColors: Boolean(geometry.attributes.color) })); loaded.name = group.name; }
     if (!['STEP','STP','IGES','IGS'].includes(ext)) loaded.scale.multiplyScalar(unit === 'm' ? 1000 : unit === 'in' ? 25.4 : 1);
-    group.add(loaded); group.updateMatrixWorld(true);
-    const center = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3()); loaded.position.sub(center); group.updateMatrixWorld(true);
+    group.add(placeAssemblySource(loaded, input, sourceIndex));
+    }
+    centerAssembly(group);
     const info = inspectGroup(group);
     if (!info.parts || !info.triangles || !info.dimensions.every(Number.isFinite)) throw new Error('The file contains no viewable triangle geometry.');
     let i = 0; group.traverse(o => { if (o instanceof THREE.Mesh) { o.name ||= `Part ${++i}`; const p = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.userData.explode = p.clone().normalize().multiplyScalar(Math.max(...info.dimensions) * .28).toArray(); } });
