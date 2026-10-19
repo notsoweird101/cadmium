@@ -4,7 +4,13 @@ A visual-first CAD viewing platform, built alongside the existing workspace apps
 
 ## Run
 
-Requires Node.js 20.9+ (tested with Node 24).
+**Public site: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)**
+
+[Private GitHub repository](https://github.com/ExoticMushboom101/cadmium) · [Deployment guide and production callback setting](DEPLOYMENT.md)
+
+Pushes to `main` deploy through GitHub Actions to Vercel. The hosted site passed 71 live lifecycle/security checks and four focused browser scenarios. Google now reaches its sign-in page, but Supabase still needs the production callback allowlisted as described in the deployment guide. Password login for confirmed accounts is verified.
+
+Local development requires Node.js 24.
 
 ```sh
 cd cadmium
@@ -14,7 +20,7 @@ npm run dev
 
 Open **[localhost:5175](http://localhost:5175)**. No credentials are needed for the story, sample catalog, or guest viewer.
 
-The supplied database connection is verified, all six originals are seeded, and a production instance is running locally with isolated build output. [Current connection report](artifacts/verification/supabase/VERIFIED.md): **71 live checks passed**, including browser sign-in, saved collections, private/unlisted access and complete file deletion. Use email/password for now; the Google provider correction below is still required. This link is local, not a public deployment.
+The supplied database connection is verified and all six originals are seeded. The earlier [local connection report](artifacts/verification/supabase/VERIFIED.md) is retained in the workspace; local verification artifacts are intentionally excluded from GitHub. Current public deployment status is in the [deployment guide](DEPLOYMENT.md).
 
 When running parallel development sessions, use `CADMIUM_DIST_DIR=.next-verified npm run build` followed by `CADMIUM_DIST_DIR=.next-verified npm start` so another build does not replace the serving instance's output. The default build commands below still work for a single session.
 
@@ -40,7 +46,7 @@ For production-build testing on a second port, run `npx next start --port 5176`,
 
 The local environment is now connected to the user's Supabase project, and the setup SQL has been installed. **Email/password sign-in and real STEP/STL uploads passed live verification**, including private-access isolation. See the [auth/upload report](artifacts/verification/AUTH-UPLOAD-VERIFIED.md), [56-check live results](artifacts/verification/live-auth-upload.json), and [6-check callback results](artifacts/verification/auth-callback.json).
 
-**Google remains blocked by `redirect_uri_mismatch`.** Add `https://airyqfgsjiecweafrnie.supabase.co/auth/v1/callback` to the configured Google OAuth client's Authorized redirect URIs. Supabase accepts the app callback; Google's callback registration is the remaining provider-side action. SMTP/inbox delivery is not certified.
+**Google's `redirect_uri_mismatch` is resolved.** The provider opens its sign-in page with the configured OAuth client. Supabase's production Site URL/Redirect URLs still need updating from localhost to the Vercel origin; exact values are in [DEPLOYMENT.md](DEPLOYMENT.md). Full Google consent and SMTP/inbox delivery are not certified.
 
 The current [setup.sql](supabase/setup.sql) is rerunnable: it reuses compatible types/tables/indexes, refreshes only CADmium's named policies/functions/trigger, and preserves users and uploaded records. Two consecutive executions were verified against the configured database without changing existing records or storage objects: [replay results](artifacts/verification/setup-replay.json). If an older SQL Editor tab reports `model_visibility already exists`, replace its contents with this updated file. Do not drop the type or tables.
 
@@ -93,7 +99,7 @@ This is a substantial working first implementation, not a claim that every produ
 - The viewer shows the named mesh leaves under an assembly root; a fully expandable nested assembly tree is a future refinement. Assembly legend labels are HTML rather than individually tracked 3D callouts. Render-mode material changes ease, but there is no dual-render cross-fade for wireframe topology.
 - Measurements are tessellated-surface measurements, not exact analytic B-rep metrology. Stencil section caps assume closed, consistently wound meshes. The slider positions the section plane; an in-canvas translation gizmo is not yet included.
 - Gears are educational visualization assets, not production-certified components. Root fillets, conjugate bevel/worm contact, bearing grooves, hardware fits and collision/strength validation are not manufacturing-verified.
-- Before public launch: fix Google's authorized redirect URI and verify real consent, verify SMTP/inbox delivery, add expiring orphan-upload cleanup, complete account deletion/export and operator contact details, abuse/virus scanning, expanded accessibility/assistive-technology checks and measured Lighthouse/GPU performance.
+- Remaining public-release work: allowlist the production callback in Supabase and verify Google consent, verify SMTP/inbox delivery, add expiring orphan-upload cleanup, complete account deletion/export and operator contact details, abuse/virus scanning, expanded accessibility/assistive-technology checks and measured Lighthouse/GPU performance.
 
 ## Project boundaries
 
