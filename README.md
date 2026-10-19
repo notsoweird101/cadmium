@@ -36,6 +36,22 @@ For production-build testing on a second port, run `npx next start --port 5176`,
 
 ## What is implemented
 
+### Independent Docker hosting
+
+The [Docker deployment guide](DOCKER.md) provides the architecture audit, secure
+build/runtime configuration, exact image build/tag/push commands, Compose/VPS and
+managed-container deployment instructions, optional HTTPS ingress, operations and
+rollback. [Docker verification](DOCKER-VERIFICATION.md) records a real AMD64 image
+build, hardened container startup, 71 live Supabase checks, six auth-callback
+checks, browser/worker tests and graceful shutdown/restart. Supabase remains the
+external database/auth/storage provider; it is not replaced by a local database.
+
+The work is on the separate `docker/standalone-verification` branch. Nothing was
+merged to `main`, no registry image was published and no independent public host
+was deployed. Existing Vercel configuration and production deployment are intact.
+
+### Application capabilities
+
 - **Landing:** one fixed R3F canvas; Lenis + one scrubbed GSAP master timeline; explicit Catmull-Rom camera/target curves; camera-only parallax; exploded planetary assembly; SDF wordmark with stepped shader reveal, sampled-outline particles and instanced connectors; focal-distance point particles; live capped section sweep; drag/flick spur train with correct ratios and damped inertia; footer before an optional seamless scroll reset; keyboard-trapped menu with shader-based scene blur/darken. Reduced motion disables the camera choreography, parallax and loop. A local poster is displayed while the hero initializes.
 - **Explore:** six samples, local pre-rendered thumbnails, on-hover 3D previews, search, category filters, sort, dark/light theme. When configured, reads up to 100 public community models from Supabase. Unlisted models are excluded from enumeration.
 - **Viewer:** local or signed GLB loading with byte progress; camera-controls orbit/pan/zoom; view cube and keyboard-focusable view buttons; double-click surface recenter; select/frame/highlight, hide/isolate/show-all; animated explode; X/Y/Z section slider with stencil caps; two-point triangle-vertex/edge snapping and mm labels; realistic/clay/wireframe/X-ray/edges; original/steel/aluminum/brass/plastic/carbon materials; ratio-correct spur/planetary animation; turntable; PNG screenshot; fullscreen; metadata; authenticated saves and owner annotations. Mobile drawers and aspect-aware framing preserve viewport space. Idle platform viewports render on demand.

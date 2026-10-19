@@ -73,6 +73,15 @@ Never substitute a digest copied from an unrelated architecture/image.
 
 ## 1. Prepare public settings and the runtime secret
 
+The Docker setup is on an isolated branch, not deployed to Vercel. For a fresh
+checkout, authenticate Git for the private repository, then:
+
+```sh
+git clone --branch docker/standalone-verification \
+  https://github.com/ExoticMushboom101/cadmium.git
+cd cadmium
+```
+
 From the **cadmium repository root**:
 
 ```sh
