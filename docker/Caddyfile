@@ -1,0 +1,18 @@
+{
+	email {$ACME_EMAIL}
+	grace_period 90s
+}
+
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	# API requests contain metadata only. Original/GLB/thumbnail uploads go
+	# directly from the browser to Supabase using signed upload tokens.
+	reverse_proxy web:3000 {
+		transport http {
+			dial_timeout 10s
+			response_header_timeout 75s
+		}
+	}
+	# No access logging by default: auth query parameters can contain one-use
+	# codes/token hashes. Caddy operational logs still go to stdout/stderr.
+}

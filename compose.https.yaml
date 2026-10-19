@@ -1,0 +1,30 @@
+# Optional VPS TLS termination; omit on hosts providing managed HTTPS ingress.
+# Requires public DNS pointing at the server and inbound TCP 80/443.
+# docker compose --env-file .env.docker -f compose.yaml -f compose.https.yaml up -d --wait
+services:
+  proxy:
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set the DNS hostname without scheme or path}
+      ACME_EMAIL: ${ACME_EMAIL:?Set a certificate renewal contact email}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 90s
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  caddy_data:
+  caddy_config:

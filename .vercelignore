@@ -11,3 +11,5 @@ test-results
 *.log
 *.tsbuildinfo
 .DS_Store
+secrets
+docker-public-config.json

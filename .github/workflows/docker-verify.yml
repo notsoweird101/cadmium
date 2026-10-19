@@ -1,0 +1,113 @@
+name: Verify standalone Docker (no deployment)
+on:
+  push:
+    branches: [docker/standalone-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cadmium-docker-verification
+  cancel-in-progress: false
+jobs:
+  container:
+    # Isolated opt-in environment; no Vercel credentials and no registry push.
+    # Never enable these live-data tests for pull_request or untrusted branches.
+    if: github.ref == 'refs/heads/docker/standalone-verification'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: docker-verification
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DOCKER_TEST_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.DOCKER_TEST_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      TEST_BASE_URL: http://localhost:3000
+      COMPOSE_PROJECT_NAME: cadmium-docker-verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image without private runtime credentials
+        run: |
+          docker buildx build --load --progress plain \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL \
+            --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY \
+            --build-arg NEXT_PUBLIC_SITE_URL \
+            --tag cadmium:verify .
+      - name: Start hardened Compose service with mounted runtime secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DOCKER_TEST_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = process.env.RUNNER_TEMP + '/cadmium-service-key';
+          fs.writeFileSync(file, process.env.SUPABASE_SERVICE_ROLE_KEY, { mode: 0o400 });
+          const config = { CADMIUM_IMAGE: 'cadmium:verify', NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL, SUPABASE_SERVICE_ROLE_KEY_PATH: file };
+          fs.writeFileSync('.env.docker.ci', Object.entries(config).map(([k,v]) => `${k}=${v}`).join('\n'), { mode: 0o600 });
+          NODE
+          sudo chown 1000:1000 "$RUNNER_TEMP/cadmium-service-key"
+          docker compose --env-file .env.docker.ci config --quiet
+          PUBLIC_HOST=cad.example.com ACME_EMAIL=ops@example.com docker compose --env-file .env.docker.ci -f compose.yaml -f compose.https.yaml config --quiet
+          docker compose --env-file .env.docker.ci up -d --no-build --wait --wait-timeout 180
+          node scripts/verify-docker-http.mjs http://localhost:3000
+      - name: Runtime and image safety checks
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DOCKER_TEST_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/verify-docker-runtime.mjs
+      - name: Install browser test engine
+        run: npx playwright install --with-deps chromium
+      - name: Real Supabase lifecycle through the container
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DOCKER_TEST_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node --import tsx scripts/verify-supabase.ts
+          VERIFY_BASE_URL=http://localhost:3000 node --import tsx scripts/verify-auth-callback.ts --run-live
+      - name: Browser and CAD worker smoke checks
+        run: |
+          mkdir -p "$RUNNER_TEMP/cadmium-chunks"
+          docker compose --env-file .env.docker.ci cp web:/app/.next/static/chunks/. "$RUNNER_TEMP/cadmium-chunks"
+          VERIFY_CHUNKS_DIR="$RUNNER_TEMP/cadmium-chunks" node --import tsx scripts/verify-container-browser.ts
+          npx playwright test --grep 'catalog searches|all sample GLBs|auth reports|theme preference' --reporter=list
+      - name: Validate optional TLS proxy configuration (no certificate issuance)
+        run: |
+          docker run --rm -e PUBLIC_HOST=cad.example.com -e ACME_EMAIL=ops@example.com \
+            -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Graceful shutdown and restart
+        run: |
+          id=$(docker compose --env-file .env.docker.ci ps -q web)
+          start=$(date +%s)
+          docker compose --env-file .env.docker.ci stop web
+          code=$(docker inspect --format '{{.State.ExitCode}}' "$id")
+          elapsed=$(( $(date +%s) - start ))
+          echo "SIGTERM exit=$code elapsed=${elapsed}s"
+          test "$code" = 143 -o "$code" = 0
+          test "$elapsed" -lt 90
+          docker compose --env-file .env.docker.ci up -d --no-build --wait --wait-timeout 120
+          node scripts/verify-docker-http.mjs http://localhost:3000
+      - name: Collect sanitized runtime diagnostics
+        if: always()
+        run: |
+          mkdir -p artifacts/verification/docker
+          if test -f .env.docker.ci; then
+            docker compose --env-file .env.docker.ci ps > artifacts/verification/docker/compose-status.txt
+          fi
+          docker image inspect cadmium:verify --format '{"id":{{json .Id}},"bytes":{{.Size}},"architecture":{{json .Architecture}},"user":{{json .Config.User}}}' > artifacts/verification/docker/image.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-verification
+          path: |
+            artifacts/verification/docker/
+            artifacts/verification/supabase/live-results.json
+            artifacts/verification/auth-callback.json
+          retention-days: 7
+      - name: Remove test container and runtime secret
+        if: always()
+        run: |
+          if test -f .env.docker.ci; then docker compose --env-file .env.docker.ci down; fi
+          sudo rm -f "$RUNNER_TEMP/cadmium-service-key"
+          rm -f .env.docker.ci

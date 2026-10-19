@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { serverSupabase, storageAdmin } from '@/lib/server';
+import { siteOrigin } from '@/lib/site-origin';
 export const dynamic = 'force-dynamic';
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const headers = { 'Cache-Control': 'private, no-store' };
@@ -7,8 +8,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const origin = request.headers.get('origin');
     // Next's internal origin can be 0.0.0.0 behind the local server or a proxy.
     // Compare against the configured public site, not the internal bind address.
-    const siteOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? request.url).origin;
-    if (origin && origin !== siteOrigin) return NextResponse.json({ error: 'Cross-origin deletion is not allowed.' }, { status: 403, headers });
+    if (origin && origin !== siteOrigin(request.url)) return NextResponse.json({ error: 'Cross-origin deletion is not allowed.' }, { status: 403, headers });
     const { id } = await params;
     if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) return NextResponse.json({ error: 'Model not found.' }, { status: 404, headers });
     const client = await serverSupabase();

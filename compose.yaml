@@ -1,0 +1,45 @@
+# Stateless web tier: no local database/upload volume and no automatic migrations.
+# Use: docker compose --env-file .env.docker up -d --build --wait
+services:
+  web:
+    image: ${CADMIUM_IMAGE:-cadmium:local}
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set the public Supabase URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set the public anon or publishable key}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?Set the canonical external site origin}
+    environment:
+      # Explicit allowlist; do not forward an entire local development env file.
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      SUPABASE_SERVICE_ROLE_KEY_FILE: /run/secrets/supabase_service_role_key
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    secrets:
+      - supabase_service_role_key
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HOST_PORT:-3000}:3000"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 90s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,uid=1000,gid=1000,mode=1770
+      - /app/.next/cache:rw,noexec,nosuid,size=128m,uid=1000,gid=1000,mode=1770
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+secrets:
+  supabase_service_role_key:
+    # Create outside the source tree; Compose secrets are read-only mounts, NOT
+    # an encrypted vault. The host file must be readable by container uid 1000.
+    file: ${SUPABASE_SERVICE_ROLE_KEY_PATH:?Set the absolute path to the runtime secret file}

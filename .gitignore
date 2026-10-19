@@ -11,3 +11,6 @@ playwright-report/
 *.log
 # Local verification may contain auth/network captures; do not publish them.
 artifacts/verification/
+# Local container runtime data and generated build manifest (public config only).
+secrets/
+docker-public-config.json

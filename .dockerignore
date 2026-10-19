@@ -1,0 +1,21 @@
+# Allowlist: no local environment files, databases, captures or build outputs.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!next-env.d.ts
+!src/
+!src/**
+!public/
+!public/**
+!docker/
+!docker/*.mjs
+!Dockerfile
+!.dockerignore
+# Defense in depth for accidental credentials under an allowed tree.
+**/.env*
+**/*.pem
+**/*.key
+**/.DS_Store
+**/node_modules
