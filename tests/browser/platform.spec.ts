@@ -6,11 +6,14 @@ test('landing story, menu, keyboard dismissal and CTA', async ({ page }) => {
   await page.getByRole('link', { name: 'Explore the models' }).click(); await expect(page).toHaveURL(/explore/);
 });
 test('catalog searches, filters, resets and links to models', async ({ page }) => {
-  await page.goto('/explore'); await expect(page.locator('.model-card')).toHaveCount(6);
-  await page.getByRole('textbox', { name: 'Search models' }).fill('bearing'); await expect(page.locator('.model-card')).toHaveCount(1);
+  // Public community uploads can grow; assert the six fixed originals without
+  // deleting/stubbing the user's real catalog or assuming it remains empty.
+  const originals = page.locator('.model-card').filter({ hasText: 'CADmium originals' });
+  await page.goto('/explore'); await expect(originals).toHaveCount(6);
+  await page.getByRole('textbox', { name: 'Search models' }).fill('bearing'); await expect(originals).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Search models' }).fill('nothing matches'); await expect(page.getByText('No parts in this drawer.')).toBeVisible();
-  await page.getByRole('button', { name: 'Reset filters' }).click(); await expect(page.locator('.model-card')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Assemblies', exact: true }).click(); await expect(page.locator('.model-card')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Reset filters' }).click(); await expect(originals).toHaveCount(6);
+  await page.getByRole('button', { name: 'Assemblies', exact: true }).click(); await expect(originals).toHaveCount(2);
 });
 test('viewer loads, selects, isolates, explodes, sections, renders, downloads', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));

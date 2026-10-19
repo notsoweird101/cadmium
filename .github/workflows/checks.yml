@@ -22,3 +22,13 @@ jobs:
       # A fresh build generates Next's route types before TypeScript validation.
       # Never run seeds or live database tests in CI or for pull requests.
       - run: npm run build
+      - name: Install browser regression engine
+        run: npx playwright install --with-deps chromium
+      - name: Verify viewer and scroll rendering (no cloud writes)
+        run: |
+          npm start > /tmp/cadmium-test-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5175/explore > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:e2e -- --reporter=list

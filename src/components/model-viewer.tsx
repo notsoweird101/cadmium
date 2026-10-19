@@ -24,6 +24,10 @@ export default function ModelViewer({ id }: { id: string }) {
   const { parts, progress, error } = useModel(url);
   const { user, notify } = useApp();
   const [selected, select] = useState<string | null>(null), [hovered, hover] = useState<string | null>(null), [hidden, setHidden] = useState(new Set<string>());
+  // Navigation is not selection. Keep transient highlights quiet until the
+  // wheel/orbit motion settles and the pointer deliberately moves again.
+  const hoverBlockedUntil = useRef(0);
+  const suppressHover = () => { hoverBlockedUntil.current = performance.now() + 220; hover(null); };
   const [explode, setExplode] = useState(0), [mode, setMode] = useState<RenderMode>('realistic'), [preset, setPreset] = useState<MaterialPreset>('original');
   const [playing, setPlaying] = useState(false), [turntable, setTurntable] = useState(false), [grid, setGrid] = useState(true);
   const [section, setSection] = useState(false), [axis, setAxis] = useState<'x' | 'y' | 'z'>('x'), [cut, setCut] = useState(50);
@@ -110,21 +114,21 @@ export default function ModelViewer({ id }: { id: string }) {
       <aside className={`part-panel ${sidebar ? '' : 'collapsed'}`}><div className="panel-heading"><span><Layers3 size={15} /> Model structure</span><span className="mono">{parts.length}</span></div><div className="part-search"><Search size={14} /><input aria-label="Search parts" placeholder="Find a part…" value={treeSearch} onChange={e => setTreeSearch(e.target.value)} /></div><div className="tree-root"><ChevronDown size={13} /><Box size={15} /><span>{record?.title}</span></div><div className="part-list">{parts.filter(p => p.name.toLowerCase().includes(treeSearch.toLowerCase())).map((p, i) => <div key={p.id} className={`part-row ${selected === p.id ? 'selected' : ''} ${hidden.has(p.id) ? 'hidden-part' : ''}`} onMouseEnter={() => hover(p.id)} onMouseLeave={() => hover(null)}><button className="part-select" onClick={() => pick(p.id)}><span className="tree-line" /><Box size={13} /><span>{p.name}</span></button><button aria-label={`${hidden.has(p.id) ? 'Show' : 'Hide'} ${p.name}`} onClick={() => toggleHide(p.id)}>{hidden.has(p.id) ? <EyeOff size={13} /> : <Eye size={13} />}</button></div>)}</div><button className="show-all" onClick={() => { setHidden(new Set()); select(null); }}><Eye size={14} /> Show all parts</button>
         <div className="panel-bottom"><div className="micro-label">MADE TO BE UNDERSTOOD</div><p>Every component.<br />A different perspective.</p><span className="mono">UNITS: MILLIMETERS</span></div>
       </aside>
-      <main className="viewer-canvas-wrap">
+      <main className="viewer-canvas-wrap" onWheelCapture={suppressHover} onPointerMoveCapture={event => { if (event.buttons) suppressHover(); }} onPointerLeave={() => hover(null)}>
         <div className="viewer-label"><span className="live-dot" /> LIVE VIEWPORT <span className="divider-dot">·</span> {mode.toUpperCase()}</div>
         <button className="panel-toggle icon-button" aria-label="Toggle part tree" onClick={() => { setSidebar(!sidebar); setMobileSettings(false); }}><Layers3 size={18} /></button>
         <button className="mobile-settings-toggle icon-button" aria-label="Toggle scene settings" onClick={() => { setMobileSettings(!mobileSettings); setSidebar(false); }}>{mobileSettings ? <X size={18} /> : <Layers3 size={18} />}</button>
         {!parts.length && <div className="model-loading"><div className="loading-orbit" /><span>Preparing your perspective</span><div className="progress-track"><div style={{ width: `${progress}%` }} /></div><span className="mono">{Math.round(progress)}%</span></div>}
         <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [8, 6, 10], fov: 36, near: .05, far: 500 }} gl={{ antialias: true, stencil: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; renderer.current = gl; gl.setClearColor('#141a1c', 1); }} fallback={<div className="webgl-fallback"><img src={`/images/${sample?.id ?? 'planetary-gearbox'}.png`} alt={record?.title ?? 'Mechanical model'} /><p>WebGL is unavailable. Enable hardware acceleration to interact with this model.</p></div>}>
           <Studio />
-          <Suspense fallback={null}><ModelScene parts={parts} selected={selected} hovered={hovered} hidden={hidden} explode={explode} mode={mode} preset={preset} playing={playing && !section} clipping={section ? [plane] : undefined} onSelect={pick} onHover={hover} onPoint={measure || annotate ? pointHandler : undefined} scale={scale} />
+          <Suspense fallback={null}><ModelScene parts={parts} selected={selected} hovered={hovered} hidden={hidden} explode={explode} mode={mode} preset={preset} playing={playing && !section} clipping={section ? [plane] : undefined} onSelect={pick} onHover={hover} onPoint={measure || annotate ? pointHandler : undefined} scale={scale} hoverBlockedUntil={hoverBlockedUntil} />
           {section && <SectionCap parts={parts} plane={plane} axis={axis} offset={offset} hidden={hidden} explode={explode} scale={scale} />}
           {grid && <Grid position={[0, -4.3, 0]} args={[30, 30]} cellSize={1} sectionSize={5} cellColor="#293336" sectionColor="#3a4649" fadeDistance={35} infiniteGrid />}
           {points.map((p, i) => <mesh key={i} position={p}><sphereGeometry args={[.04, 16, 12]} /><meshBasicMaterial color="#ff9668" depthTest={false} /></mesh>)}
           {points.length === 2 && <><Line points={points} color="#ff9668" lineWidth={1.5} dashed dashSize={.1} gapSize={.04} /><Html center position={points[0].clone().add(points[1]).multiplyScalar(.5)}><span className="measurement-label">{(points[0].distanceTo(points[1]) / scale).toFixed(2)} mm</span></Html></>}
           {annotations.map((a, i) => <Html key={a.id} position={a.position as [number, number, number]}><button className="hotspot" title={a.text} onClick={() => { controls.current?.setLookAt(...a.camera_view as [number,number,number], ...a.position as [number,number,number], true); notify(a.text); }}>{i + 1}</button></Html>)}
           </Suspense>
-          <CameraControls ref={controls} makeDefault minDistance={2} maxDistance={60} smoothTime={.2} draggingSmoothTime={.12} />
+          <CameraControls ref={controls} makeDefault minDistance={2} maxDistance={60} dollySpeed={.35} smoothTime={.2} draggingSmoothTime={.12} onChange={suppressHover} />
           <GizmoHelper alignment="top-right" margin={[68, 100]}><GizmoViewcube color="#354144" hoverColor="#c99168" textColor="#d9e0dd" strokeColor="#536165" opacity={1} /></GizmoHelper>
           <ViewerMotion controls={controls} turntable={turntable} onDoubleClick={p => controls.current?.setTarget(p.x, p.y, p.z, true)} />
         </Canvas>

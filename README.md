@@ -80,7 +80,9 @@ The [live integration script](scripts/verify-live-auth-upload.ts) tested two rea
 
 ## Verification
 
-Read the [current verification status](artifacts/verification/STATUS.md) for confirmed runs, interrupted checks, and unverified acceptance criteria. The final build and desktop visual probe passed with zero captured browser errors, but severe host load interrupted the full interaction-suite rerun.
+The 2026-10-20 rendering repair passed a fresh production build, TypeScript, 25 unit tests and all 11 browser scenarios. The [scroll/rendering regressions](tests/browser/scroll-rendering.spec.ts) exercise direct and postprocessed section views, live X/Y/Z cap and stencil alignment, wheel/orbit interactions and fixed-size highlights. The full browser suite now also runs in GitHub checks without cloud writes. Older verification artifacts remain local and may describe earlier interrupted runs.
+
+Section caps now use a stencil-enabled compositor target, per-component winding passes, live clipping-plane references and bounded, non-pickable caps. Selection/hover uses the actual shaded surface rather than expanded outline meshes. Wheel zoom is gentler; transient hover clears during navigation. Scroll parallax/damping is frame-rate independent, and automatic story looping remains available but is off by default. These changes preserve the section tool, component selection, measurement and downloads; they do not turn them off to hide the artifacts.
 
 - The final production Next.js build and TypeScript checks passed.
 - 25 unit tests: sample geometry, gear ratios, file validation and safe authentication return paths. Live authentication/upload and callback reports are linked above.

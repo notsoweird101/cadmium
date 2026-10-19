@@ -14,7 +14,7 @@ const chapters = ['Introduction', 'Precision', 'Assembly', 'Inspection', 'Motion
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null), lenis = useRef<Lenis | null>(null);
   const state = useRef<StoryState>({ progress: 0, velocity: 0, menu: 0, reduced: false, mobile: false, pointer: { x: 0, y: 0 } });
-  const [chapter, setChapter] = useState(0), [menu, setMenu] = useState(false), [ready, setReady] = useState(false), [loop, setLoop] = useState(true);
+  const [chapter, setChapter] = useState(0), [menu, setMenu] = useState(false), [ready, setReady] = useState(false), [loop, setLoop] = useState(false);
   const loopRef = useRef(loop), menuRef = useRef<HTMLElement>(null), menuTrigger = useRef<HTMLButtonElement>(null);
   const { user } = useApp();
   useEffect(() => { loopRef.current = loop; }, [loop]);

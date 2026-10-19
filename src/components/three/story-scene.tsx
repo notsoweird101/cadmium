@@ -33,11 +33,12 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
   const framePosition = useMemo(() => new THREE.Vector3(), []), look = useMemo(() => new THREE.Vector3(), []), parallax = useRef(new THREE.Vector2());
   useEffect(() => { gl.localClippingEnabled = true; gl.toneMappingExposure = .65; setMobileTier(size.width < 768); onReady(); }, [gl, onReady, size.width]);
   useFrame((_, dt) => {
+    dt = Math.min(dt, .05);
     const s = state.current, p = s.reduced ? 0 : s.progress;
     const mobile = size.width < 768;
     cameraPath.getPointAt(p, framePosition); targetPath.getPointAt(p, look);
     if (mobile) { framePosition.z *= 1.42; look.x = 1.5; }
-    if (!s.reduced) parallax.current.lerp(new THREE.Vector2(s.pointer.x * .22, -s.pointer.y * .17), .17);
+    if (!s.reduced) parallax.current.lerp(new THREE.Vector2(s.pointer.x * .22, -s.pointer.y * .17), 1 - Math.exp(-10 * dt));
     framePosition.x += parallax.current.x; framePosition.y += parallax.current.y;
     camera.position.copy(framePosition); camera.lookAt(look);
     menuEffect.uniforms.get('amount')!.value = s.menu;
@@ -51,7 +52,7 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
     const inSection = p > .48 && p < .64;
     if (inSection !== sectionActive) setSectionActive(inSection);
     plane.constant = 6.5 - smooth(.49,.63,p) * 6;
-    s.velocity *= .94;
+    s.velocity *= Math.exp(-3.7 * dt);
   });
   const onDown = (e: { clientX: number; pointerId: number; target: EventTarget | null; stopPropagation: () => void }) => { if (state.current.progress < .62 || state.current.progress > .81) return; e.stopPropagation(); drag.current = { active: true, lastX: e.clientX, time: performance.now(), velocity: 0 }; (e.target as HTMLElement)?.setPointerCapture?.(e.pointerId); };
   return <>
@@ -66,7 +67,9 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
     <DraftingHalo state={state} />
     <Dust state={state} />
     <Suspense fallback={null}><StoryWordmark state={state} /></Suspense>
-    {!software && <EffectComposer multisampling={0}>{!mobileTier && <Bloom intensity={.15} luminanceThreshold={2} mipmapBlur />}<Noise opacity={mobileTier ? 0 : .009} /><Vignette eskil={false} offset={.25} darkness={.4} /><primitive object={menuEffect} /></EffectComposer>}
+    {/* Canvas stencil alone is insufficient: the composer renders into its own
+        target. Without a stencil attachment the cap becomes a solid sheet. */}
+    {!software && <EffectComposer multisampling={0} stencilBuffer>{!mobileTier && <Bloom intensity={.15} luminanceThreshold={2} mipmapBlur />}<Noise opacity={mobileTier ? 0 : .009} /><Vignette eskil={false} offset={.25} darkness={.4} /><primitive object={menuEffect} /></EffectComposer>}
   </>;
 }
 function DraftingHalo({ state }: { state: React.RefObject<StoryState> }) {
