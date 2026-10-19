@@ -14,6 +14,7 @@ import { useModel } from './three/use-model';
 import { useApp } from './providers';
 import { supabase } from '@/lib/supabase';
 import { findSample, formatBytes, type ModelRecord } from '@/lib/catalog';
+import {ModelRecorder} from './model-recorder';
 
 type Annotation = { id: string; text: string; position: number[]; camera_view: number[] };
 export default function ModelViewer({ id }: { id: string }) {
@@ -31,6 +32,8 @@ export default function ModelViewer({ id }: { id: string }) {
   const suppressHover = () => { hoverBlockedUntil.current = performance.now() + 220; hover(null); };
   const [explode, setExplode] = useState(0), [mode, setMode] = useState<RenderMode>('realistic'), [preset, setPreset] = useState<MaterialPreset>('original');
   const [playing, setPlaying] = useState(false), [turntable, setTurntable] = useState(false), [grid, setGrid] = useState(true);
+  const [animationSpeed,setAnimationSpeed]=useState(1),[recording,setRecording]=useState(false);
+  const recordingTurntable=useRef(false);
   const [section, setSection] = useState(false), [axis, setAxis] = useState<'x' | 'y' | 'z'>('x'), [cut, setCut] = useState(50);
   const [measure, setMeasure] = useState(false), [points, setPoints] = useState<THREE.Vector3[]>([]), [snap, setSnap] = useState('Surface');
   const [info, setInfo] = useState(false), [help, setHelp] = useState(false), [downloadOpen, setDownloadOpen] = useState(false), [saved, setSaved] = useState(false);
@@ -131,7 +134,7 @@ export default function ModelViewer({ id }: { id: string }) {
         {!parts.length && <div className="model-loading"><div className="loading-orbit" /><span>Preparing your perspective</span><div className="progress-track"><div style={{ width: `${progress}%` }} /></div><span className="mono">{Math.round(progress)}%</span></div>}
         <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [8, 6, 10], fov: 36, near: .05, far: 500 }} gl={{ antialias: true, stencil: true, preserveDrawingBuffer: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; renderer.current = gl; gl.setClearColor('#141a1c', 1); }} fallback={<div className="webgl-fallback"><img src={`/images/${sample?.id ?? 'planetary-gearbox'}.png`} alt={record?.title ?? 'Mechanical model'} /><p>WebGL is unavailable. Enable hardware acceleration to interact with this model.</p></div>}>
           <Studio />
-          <Suspense fallback={null}><ModelScene parts={parts} selected={selected} hovered={hovered} hidden={hidden} explode={explode} mode={mode} preset={preset} playing={playing && !section} clipping={section ? [plane] : undefined} onSelect={pick} onHover={hover} onPoint={measure || annotate ? pointHandler : undefined} scale={scale} hoverBlockedUntil={hoverBlockedUntil} />
+          <Suspense fallback={null}><ModelScene parts={parts} selected={selected} hovered={hovered} hidden={hidden} explode={explode} mode={mode} preset={preset} playing={playing && !section} animationSpeed={animationSpeed} clipping={section ? [plane] : undefined} onSelect={pick} onHover={hover} onPoint={measure || annotate ? pointHandler : undefined} scale={scale} entrance={false} hoverBlockedUntil={hoverBlockedUntil} />
           {section && mode !== 'xray' && <SectionCap parts={parts} plane={plane} axis={axis} offset={offset} hidden={hidden} explode={explode} scale={scale} />}
           {grid && <Grid position={[0, -4.3, 0]} args={[30, 30]} cellSize={1} sectionSize={5} cellColor="#293336" sectionColor="#3a4649" fadeDistance={35} infiniteGrid />}
           {points.map((p, i) => <mesh key={i} position={p}><sphereGeometry args={[.04, 16, 12]} /><meshBasicMaterial color="#ff9668" depthTest={false} /></mesh>)}
@@ -140,7 +143,7 @@ export default function ModelViewer({ id }: { id: string }) {
           </Suspense>
           <CameraControls ref={controls} makeDefault minDistance={2} maxDistance={60} dollySpeed={.35} smoothTime={.2} draggingSmoothTime={.12} onChange={suppressHover} />
           <GizmoHelper alignment="top-right" margin={[68, 100]}><GizmoViewcube color="#354144" hoverColor="#c99168" textColor="#d9e0dd" strokeColor="#536165" opacity={1} /></GizmoHelper>
-          <ViewerMotion controls={controls} turntable={turntable} onDoubleClick={p => controls.current?.setTarget(p.x, p.y, p.z, true)} />
+          <ViewerMotion controls={controls} turntable={turntable} animationSpeed={animationSpeed} recording={recording} onDoubleClick={p => controls.current?.setTarget(p.x, p.y, p.z, true)} />
         </Canvas>
         <div className="view-presets">{['front','back','top','side','iso'].map(v => <button key={v} onClick={() => presetView(v)}>{v === 'iso' ? 'Isometric' : v}</button>)}</div>
         <div className="viewer-tools" role="toolbar" aria-label="Viewer tools">
@@ -164,6 +167,7 @@ export default function ModelViewer({ id }: { id: string }) {
       </main>
       <aside className={`properties-panel ${mobileSettings ? 'mobile-open' : ''}`}><div className="panel-heading"><span>Scene settings</span><button aria-label="Model information" onClick={() => setInfo(!info)}><Info size={15} /></button></div>
         <section className="property-section"><div className="property-label">Appearance <span>01</span></div><label className="field-label" htmlFor="render-mode">Render mode</label><select id="render-mode" value={mode} onChange={e => setMode(e.target.value as RenderMode)}><option value="realistic">Realistic</option><option value="clay">Matte / clay</option><option value="wireframe">Wireframe</option><option value="xray">X-ray</option><option value="edges">Edges overlay</option></select><label className="field-label">Material</label><div className="material-swatches">{(['original','steel','aluminum','brass','plastic','carbon'] as MaterialPreset[]).map((m, i) => <button title={m} aria-label={`${m} material`} aria-pressed={preset === m} key={m} className={`swatch ${preset === m ? 'active' : ''}`} style={{ '--swatch': ['#949fa4','#60737e','#d4dbdb','#b88a51','#e57245','#272f32'][i] } as React.CSSProperties} onClick={() => setPreset(m)} />)}</div><span className="material-name">{preset === 'original' ? 'Original materials' : preset}</span></section>
+        <section className="property-section"><div className="property-label">Animation & recording</div><div className="range-label"><span>Animation speed</span><output>{animationSpeed.toFixed(2)}×</output></div><input aria-label="Animation speed" type="range" min="0.25" max="3" step="0.25" value={animationSpeed} onChange={e=>setAnimationSpeed(Number(e.target.value))}/><div className="range-ends"><span>Slow · 0.25×</span><span>Fast · 3×</span></div><ModelRecorder name={record?.title||id} getCanvas={()=>renderer.current?.domElement??null} onActive={active=>{setRecording(active);if(active){recordingTurntable.current=!turntable&&(!playing||!parts.some(p=>p.mesh.userData.gearRatio));if(recordingTurntable.current)setTurntable(true);}else if(recordingTurntable.current){setTurntable(false);recordingTurntable.current=false;}}}/></section>
         <section className="property-section"><div className="property-label">Exploded view <span>02</span></div><div className="range-label"><span>Assembly separation</span><span className="mono accent-text">{Math.round(explode * 100)}%</span></div><input aria-label="Exploded view" type="range" min="0" max="100" value={explode * 100} onChange={e => setExplode(Number(e.target.value) / 100)} /><div className="range-ends"><span>Assembled</span><span>Exploded</span></div></section>
         <section className="property-section"><div className="property-label">Section analysis <button className={`switch ${section ? 'on' : ''}`} role="switch" aria-checked={section} aria-label="Enable section plane" onClick={() => { setSection(!section); setPlaying(false); }}><span /></button></div><p className="property-description">Look beyond the surface.</p><div className={`section-controls ${!section ? 'dimmed' : ''}`}><div className="axis-buttons">{(['x','y','z'] as const).map(a => <button key={a} className={axis === a ? 'active' : ''} onClick={() => { setAxis(a); setSection(true); setPlaying(false); }}>{a.toUpperCase()}</button>)}</div><input type="range" aria-label="Section plane position" min="0" max="100" value={cut} onChange={e => { setCut(Number(e.target.value)); setSection(true); setPlaying(false); }} /><div className="range-ends"><span>Plane position</span><span>{cut}%</span></div></div></section>
         <section className="property-section"><div className="property-label">Model dimensions <span>mm</span></div><div className="dimension-values">{['X','Y','Z'].map((a, i) => <div key={a}><span>{a}</span><strong>{bbox[i]}</strong></div>)}</div></section>
@@ -175,10 +179,10 @@ export default function ModelViewer({ id }: { id: string }) {
   </div>;
 }
 function Tool({ icon, title, active, onClick }: { icon: React.ReactNode; title: string; active?: boolean; onClick: () => void }) { return <button className={`viewer-tool ${active ? 'active' : ''}`} aria-label={title} title={title} aria-pressed={active} onClick={onClick}>{icon}<span className="tool-tooltip">{title}</span></button>; }
-function ViewerMotion({ controls, turntable, onDoubleClick }: { controls: React.RefObject<CameraControls | null>; turntable: boolean; onDoubleClick: (point: THREE.Vector3) => void }) {
+function ViewerMotion({ controls, turntable, onDoubleClick,animationSpeed,recording }: { controls: React.RefObject<CameraControls | null>; turntable: boolean; onDoubleClick: (point: THREE.Vector3) => void;animationSpeed:number;recording:boolean }) {
   const { gl, camera, scene, size, invalidate } = useThree();
   useEffect(() => { const factor = Math.max(1, size.height / size.width * .9); controls.current?.setLookAt(8*factor,6*factor,10*factor,0,0,0,false); invalidate(); }, [size.width, size.height, controls, invalidate]);
-  useFrame((_, dt) => { if (turntable) { controls.current?.rotate(dt * .17, 0, false); invalidate(); } });
+  useFrame((_, dt) => { if (turntable) { controls.current?.rotate(Math.min(dt,.05) * .17 * animationSpeed, 0, false); invalidate(); } if(recording)invalidate(); });
   useEffect(() => { const handler = (e: MouseEvent) => { const r = gl.domElement.getBoundingClientRect(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera); const hit = ray.intersectObjects(scene.children, true).find(h => h.object instanceof THREE.Mesh && h.object.visible && h.object.name); if (hit) onDoubleClick(hit.point); }; gl.domElement.addEventListener('dblclick', handler); return () => gl.domElement.removeEventListener('dblclick', handler); }, [gl, camera, scene, onDoubleClick]);
   return null;
 }

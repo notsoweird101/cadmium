@@ -19,9 +19,10 @@ export function collectParts(group: THREE.Object3D): PartInfo[] {
   });
   return result;
 }
-export function ModelScene({ parts, selected, hovered, hidden, explode = 0, mode = 'realistic', preset = 'original', playing = false, clipping, onSelect, onHover, onPoint, phaseRef, explodeRef, scale = .045, entrance = true, hoverBlockedUntil }: {
+export function ModelScene({ parts, selected, hovered, hidden, explode = 0, mode = 'realistic', preset = 'original', playing = false, clipping, onSelect, onHover, onPoint, phaseRef, explodeRef, scale = .045, entrance = true, hoverBlockedUntil, animationSpeed=1 }: {
   parts: PartInfo[]; selected?: string | null; hovered?: string | null; hidden?: Set<string>; explode?: number;
   mode?: RenderMode; preset?: MaterialPreset; playing?: boolean; clipping?: THREE.Plane[];
+  animationSpeed?: number;
   onSelect?: (id: string) => void; onHover?: (id: string | null) => void;
   onPoint?: (event: { point: THREE.Vector3; mesh: THREE.Mesh; faceIndex?: number | null; normal?: THREE.Vector3 }) => void;
   phaseRef?: { current: number }; explodeRef?: { current: number }; scale?: number; entrance?: boolean;
@@ -31,11 +32,12 @@ export function ModelScene({ parts, selected, hovered, hidden, explode = 0, mode
   const invalidate = useThree(s => s.invalidate);
   useFrame((_, dt) => { if (root.current && entrance && Math.abs(root.current.scale.x - scale) > .000001) { root.current.scale.setScalar(THREE.MathUtils.damp(root.current.scale.x, scale, 7, Math.min(dt, .05))); invalidate(); } });
   return <group ref={root} scale={entrance ? scale * .9 : scale}>
-    {parts.map((part, index) => <ScenePart key={part.id} part={part} index={index} active={selected === part.id} hovered={hovered === part.id} hidden={hidden?.has(part.id)} explode={explode} mode={mode} preset={preset} playing={playing} clipping={clipping} onSelect={onSelect} onHover={onHover} onPoint={onPoint} phaseRef={phaseRef} explodeRef={explodeRef} hoverBlockedUntil={hoverBlockedUntil} />)}
+    {parts.map((part, index) => <ScenePart key={part.id} part={part} index={index} active={selected === part.id} hovered={hovered === part.id} hidden={hidden?.has(part.id)} explode={explode} mode={mode} preset={preset} playing={playing} animationSpeed={animationSpeed} clipping={clipping} onSelect={onSelect} onHover={onHover} onPoint={onPoint} phaseRef={phaseRef} explodeRef={explodeRef} hoverBlockedUntil={hoverBlockedUntil} />)}
   </group>;
 }
-function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset, playing, clipping, onSelect, onHover, onPoint, phaseRef, explodeRef, hoverBlockedUntil }: {
+function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset, playing, clipping, onSelect, onHover, onPoint, phaseRef, explodeRef, hoverBlockedUntil, animationSpeed }: {
   part: PartInfo; index: number; active: boolean; hovered: boolean; hidden?: boolean; explode: number; mode: RenderMode; preset: MaterialPreset; playing: boolean;
+  animationSpeed:number;
   clipping?: THREE.Plane[]; onSelect?: (id: string) => void; onHover?: (id: string | null) => void;
   hoverBlockedUntil?: { current: number };
   onPoint?: (event: { point: THREE.Vector3; mesh: THREE.Mesh; faceIndex?: number | null; normal?: THREE.Vector3 }) => void; phaseRef?: { current: number }; explodeRef?: { current: number };
@@ -58,7 +60,7 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
   useFrame((_, delta) => {
     if (!ref.current) return;
     delta = Math.min(delta, .05);
-    if (playing) phase.current += delta * .6;
+    if (playing) phase.current += delta * .6 * animationSpeed;
     const target = local.position.clone();
     if (part.mesh.userData.orbitRatio) target.applyAxisAngle(new THREE.Vector3(0, 0, 1), (phaseRef?.current ?? phase.current) * part.mesh.userData.orbitRatio);
     target.addScaledVector(local.dir, explodeRef?.current ?? explode);
@@ -76,9 +78,9 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
     {mode === 'xray' ? <meshBasicMaterial {...xrayStyle} color={active ? '#f0bd91' : hovered ? '#a4d5df' : xrayStyle.color} clippingPlanes={clipping} /> : <meshStandardMaterial ref={mat} color={local.color} metalness={mode === 'clay' || preset === 'plastic' ? .05 : preset === 'original' ? local.original.metalness ?? .7 : .87} roughness={mode === 'clay' ? .8 : preset === 'carbon' ? .5 : preset === 'original' ? local.original.roughness ?? .3 : .3}
       map={preset === 'original' && mode === 'realistic' ? local.original.map : null} normalMap={preset === 'original' ? local.original.normalMap : null} roughnessMap={preset === 'original' ? local.original.roughnessMap : null} metalnessMap={preset === 'original' ? local.original.metalnessMap : null} vertexColors={preset === 'original' && Boolean(part.mesh.geometry.attributes.color)}
       wireframe={mode === 'wireframe'} depthWrite clippingPlanes={clipping} clipShadows
-      emissive={active ? '#df612e' : hovered ? '#af784a' : '#000000'} emissiveIntensity={active ? .18 : .07} />}
+      emissive={active ? '#df612e' : hovered ? '#af784a' : '#000000'} emissiveIntensity={active ? .18 : .04} />}
     {/* Highlight the actual surface only. Expanded silhouette meshes are unit-
         dependent and can engulf meter-based GLBs while orbiting or zooming. */}
-    {(mode === 'edges' || mode === 'xray') && <Edges threshold={25} color={mode === 'xray' ? '#91c1c2' : '#273334'} transparent={mode === 'xray'} opacity={mode === 'xray' ? .28 : 1} depthWrite={mode !== 'xray'} depthTest={mode !== 'xray'} clippingPlanes={clipping} raycast={() => {}} />}
+    {(mode === 'edges' || mode === 'xray') && <Edges threshold={25} color={mode === 'xray' ? '#638e9f' : '#273334'} transparent={mode === 'xray'} opacity={mode === 'xray' ? .18 : 1} depthWrite={mode !== 'xray'} depthTest={mode !== 'xray'} clippingPlanes={clipping} raycast={() => {}} />}
   </mesh>;
 }

@@ -3,7 +3,6 @@ import { serverSupabase, storageAdmin } from '@/lib/server';
 import { validateFile, extensionOf } from '@/lib/file-validation';
 import { validateSources, type StoredSource } from '@/lib/assembly-input';
 import { validateStoredFile } from '@/lib/stored-file-validation';
-import { autodeskConfigured } from '@/lib/autodesk';
 export const runtime = 'nodejs';
 const headers = { 'Cache-Control': 'private, no-store' };
 export async function POST(request: NextRequest) {
@@ -18,7 +17,6 @@ export async function POST(request: NextRequest) {
       // placement. Preserve the original single-file API for existing clients.
       const multi = body.files !== undefined;
       const sources = validateSources(multi ? body.files : [{ name: body.filename, size: body.size }]);
-      if (sources.some(s => extensionOf(s.name) === 'F3D') && !autodeskConfigured()) return NextResponse.json({ error: 'Native F3D upload needs the configured Autodesk conversion service.' }, { status: 503, headers });
       const { data: id, error } = await client.rpc('reserve_upload'); if (error) throw error;
       const base = `${user.id}/${id}`;
       const stored: StoredSource[] = sources.map((source, i) => ({ ...source, format: extensionOf(source.name), path: multi ? `${base}/sources/${i}.${extensionOf(source.name).toLowerCase()}` : `${base}/original.${extensionOf(source.name).toLowerCase()}` }));

@@ -1,7 +1,7 @@
 import { formats, maxUploadBytes } from './catalog';
 export function extensionOf(name: string) { return name.split('.').pop()?.toUpperCase() ?? ''; }
 export function validateFile(name: string, size: number) {
-  if (!formats.includes(extensionOf(name))) throw new Error('Unsupported format. Choose STEP, IGES, BREP, STL, OBJ, PLY, 3MF, FBX, glTF or F3D (Autodesk conversion required).');
+  if (!formats.includes(extensionOf(name))) throw new Error('Unsupported format. Choose STEP, IGES, BREP, STL, OBJ, PLY, 3MF, FBX or glTF. Export native Fusion archives to STEP first.');
   if (!Number.isFinite(size) || size <= 0) throw new Error('The file is empty.');
   if (size > maxUploadBytes) throw new Error('This file exceeds the 100 MB limit.');
 }

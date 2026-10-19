@@ -49,7 +49,9 @@ test('hover, wheel zoom, drag and sectioning do not inflate component silhouette
   await page.goto('/model/planetary-gearbox');
   await expect(page.locator('.part-row')).toHaveCount(10);
   const canvas = page.locator('.viewer-canvas-wrap canvas').first();
-  await page.waitForTimeout(1400);
+  // Allow the entrance scale/camera to settle even on a loaded software GPU;
+  // compare hover alone, not hover plus the remaining entrance animation.
+  await page.waitForTimeout(3500);
   await page.mouse.move(5, 5);
   const before = PNG.sync.read(await canvas.screenshot());
   // Hover the rear housing in the tree: stable camera, strongest old shell bug.

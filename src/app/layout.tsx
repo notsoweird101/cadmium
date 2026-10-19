@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
 import './globals.css';
 import './community.css';
+import './account-media.css';
 
 export const metadata: Metadata = {
   title: { default: 'CADmium — Engineering, unfolded.', template: '%s · CADmium' },

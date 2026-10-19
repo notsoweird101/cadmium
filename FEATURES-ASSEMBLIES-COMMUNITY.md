@@ -1,5 +1,10 @@
 # Multi-file assemblies, X-ray and community profiles
 
+**Current update:** Native F3D upload/conversion has been removed at the user's
+request. The F3D section below is historical integration documentation, not an
+active feature. See [the account/media release](ACCOUNT-MEDIA-FINALE.md) for the
+current Cloudinary, profile-navigation, upload-history and animation features.
+
 ## Assembly uploads
 
 The upload page accepts up to **32 source files / 100 MiB total** in one assembly.

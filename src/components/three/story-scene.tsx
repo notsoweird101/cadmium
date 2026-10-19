@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef, useEffect, useState, Suspense } from 'react';
+import { useMemo, useRef, useEffect, useState, useCallback, Suspense, Component } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Text, Html } from '@react-three/drei';
@@ -11,8 +11,14 @@ import { ModelScene, collectParts } from './model-scene';
 import { SectionCap } from './section-cap';
 import { StoryWordmark } from './story-wordmark';
 import type { StoryState } from '../landing';
+import { WirelessFinale } from './wireless-finale';
 
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
+class FinaleBoundary extends Component<{children:React.ReactNode},{failed:boolean}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return{failed:true};}
+  render(){return this.state.failed?null:this.props.children;}
+}
 class MenuEffect extends Effect {
   constructor() { super('MenuDefocus', `uniform float amount; void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { if(amount<0.001){outputColor=inputColor;return;} vec3 sum = inputColor.rgb; for(int i=0; i<8; i++){float a=float(i)*0.785398;sum+=texture2D(inputBuffer,uv+vec2(cos(a),sin(a))*0.012*amount).rgb;} vec3 blurred=sum/9.; outputColor=vec4(mix(inputColor.rgb,blurred,amount)*(1.-amount*.84),inputColor.a); }`, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['amount', new THREE.Uniform(0)]]) }); }
 }
@@ -24,6 +30,9 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
   const { camera, gl, size } = useThree();
   const explode = useRef(.48), heroPhase = useRef(0);
   const [sectionActive, setSectionActive] = useState(false);
+  const [loadFinale,setLoadFinale]=useState(false);
+  const finaleReady=useRef(false);
+  const onFinaleReady=useCallback(()=>{finaleReady.current=true;},[]);
   const [mobileTier, setMobileTier] = useState(false);
   const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 5), []);
   const menuEffect = useMemo(() => new MenuEffect(), []);
@@ -43,9 +52,13 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
     camera.position.copy(framePosition); camera.lookAt(look);
     menuEffect.uniforms.get('amount')!.value = s.menu;
     spin.current *= Math.exp(-2.2 * dt); if (!drag.current.active) phase.current += (Math.min(3, Math.abs(s.velocity) * .0004) + spin.current) * dt;
-    const motion = p > .62 && p < .81;
-    if (train.current) { train.current.visible = motion; train.current.position.set(mobile ? 1.5 : 3.4, mobile ? -1.5 : -.1, 0); }
-    if (assembly.current) assembly.current.visible = !motion;
+    if(p>.56&&!loadFinale)setLoadFinale(true);
+    // Keep the gears on screen until the real uploaded assembly is ready.
+    // Then translate both in/out through an overlap interval, not a hard hide.
+    const handoff=finaleReady.current?smooth(.78,.89,p):0;
+    const motion = p > .62 && handoff<1;
+    if (train.current) { train.current.visible = motion; train.current.position.set((mobile ? 1.5 : 3.4)-handoff*18, mobile ? -1.5 : -.1, -handoff*3); }
+    if (assembly.current) assembly.current.visible = p<=.62;
     const expansion = .48 + .52 * smooth(.25,.39,p) * (1 - smooth(.45,.53,p)); explode.current = expansion;
     heroPhase.current = s.reduced ? 0 : Math.sin(performance.now() * .0001) * .12;
     if (primary.current) { primary.current.position.set(mobile ? 1.5 : 3.5, mobile ? -3.7 : -.5, -1); primary.current.rotation.set(-.82 + .12 * Math.sin(p * Math.PI * 2), -.5, -.35 + .1 * Math.sin(p * Math.PI * 2)); }
@@ -54,7 +67,7 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
     plane.constant = 6.5 - smooth(.49,.63,p) * 6;
     s.velocity *= Math.exp(-3.7 * dt);
   });
-  const onDown = (e: { clientX: number; pointerId: number; target: EventTarget | null; stopPropagation: () => void }) => { if (state.current.progress < .62 || state.current.progress > .81) return; e.stopPropagation(); drag.current = { active: true, lastX: e.clientX, time: performance.now(), velocity: 0 }; (e.target as HTMLElement)?.setPointerCapture?.(e.pointerId); };
+  const onDown = (e: { clientX: number; pointerId: number; target: EventTarget | null; stopPropagation: () => void }) => { if (state.current.progress < .62 || state.current.progress > .89) return; e.stopPropagation(); drag.current = { active: true, lastX: e.clientX, time: performance.now(), velocity: 0 }; (e.target as HTMLElement)?.setPointerCapture?.(e.pointerId); };
   return <>
     <Studio warm />
     <group ref={primary} position={[3.5,-.15,0]} rotation={[-.5,-.4,-.32]}>
@@ -65,6 +78,7 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
       <ModelScene parts={spurParts} scale={.052} phaseRef={phase} entrance={false} />
     </group>
     <DraftingHalo state={state} />
+    {loadFinale&&<FinaleBoundary><Suspense fallback={null}><WirelessFinale state={state} onReady={onFinaleReady}/></Suspense></FinaleBoundary>}
     <Dust state={state} />
     <Suspense fallback={null}><StoryWordmark state={state} /></Suspense>
     {/* Canvas stencil alone is insufficient: the composer renders into its own

@@ -44,10 +44,14 @@ Existing users choose their public username in `/settings`. Public profiles neve
 enumerate private/unlisted models. Migration 004 adds these features without
 replacing existing accounts or model records.
 
-Native `.f3d` cloud conversion is **prepared but not enabled or verified**: it needs
-server-side Autodesk APS credentials/entitlements and a real-file test. The UI
-states this explicitly, requires consent when configured, and never pretends the
-browser can parse native Fusion archives. Standard-format uploads remain local.
+Native `.f3d` upload has been **removed at the user's request**; use a STEP/GLB
+export. The [account/media release guide](ACCOUNT-MEDIA-FINALE.md) describes the
+shared profile-name navigation, Cloudinary photo upload setup, private/public
+upload activity grids, restrained X-ray, animation-speed and recording controls,
+and the real 755-component Wireless assembly featured in the landing finale.
+Cloudinary photo upload/replacement was verified with the supplied server
+credentials; blank deployments show a setup message. Standard CAD formats still
+convert locally.
 
 - **Landing:** one fixed R3F canvas; Lenis + one scrubbed GSAP master timeline; explicit Catmull-Rom camera/target curves; camera-only parallax; exploded planetary assembly; SDF wordmark with stepped shader reveal, sampled-outline particles and instanced connectors; focal-distance point particles; live capped section sweep; drag/flick spur train with correct ratios and damped inertia; footer before an optional seamless scroll reset; keyboard-trapped menu with shader-based scene blur/darken. Reduced motion disables the camera choreography, parallax and loop. A local poster is displayed while the hero initializes.
 - **Explore:** six samples, local pre-rendered thumbnails, on-hover 3D previews, search, category filters, sort, dark/light theme. When configured, reads up to 100 public community models from Supabase. Unlisted models are excluded from enumeration.
@@ -72,6 +76,7 @@ For initial setup:
    - [002 — non-enumerable unlisted access and immutable asset paths](supabase/migrations/002_access_hardening.sql)
    - [003 — existing-profile backfill and explicit grants](supabase/migrations/003_existing_profiles_and_grants.sql)
    - Then apply [004 — multi-file assemblies, profiles/follows and F3D jobs](supabase/migrations/004_assemblies_profiles_follows.sql) after either the consolidated setup or historical migrations. The consolidated setup currently covers 001–003 only.
+   - Apply [005 — profile media and upload history](supabase/migrations/005_profile_media_activity.sql) last, including when replaying old setup grants.
 4. Enable email authentication, configure production SMTP, and enable/configure Google OAuth. Allow `http://localhost:5175/auth/callback` and the corresponding HTTPS production callback in Supabase's redirect settings.
 5. Run `npm run seed` explicitly. The [seed script](scripts/seed-supabase.ts) creates a CADmium system account and upserts six public model records with their actual GLBs and thumbnails. It is never run automatically by app startup or builds.
 6. Restart the app after changing environment variables.

@@ -27,8 +27,8 @@ async function main(){
   const followed=await req('/api/people/'+ha,b.cookie());check(followed.d.followers===1&&followed.d.isFollowing,'Follower count and relationship persist');
   check((await req('/api/people/'+ha,a.cookie(),'POST')).r.status===400,'Self-follow refused');
   check(Boolean((await b.client.from('follows').insert({follower_id:a.id,followed_id:b.id})).error),'RLS prevents spoofing follower identity');
-  const f3d=await req('/api/conversions/f3d');check(f3d.d.available===false,'F3D configuration gap is explicit, not a fake converter');
-  check((await req('/api/conversions/f3d',a.cookie(),'POST',{action:'reserve',filename:'test.f3d',size:100,consent:true})).r.status===503,'Missing Autodesk credentials fail closed');
+  const f3d=await req('/api/conversions/f3d');check(f3d.d.available===false,'F3D removal is explicitly reported');
+  check((await req('/api/conversions/f3d',a.cookie(),'POST',{action:'reserve',filename:'test.f3d',size:100,consent:true})).r.status===410,'Retired Autodesk endpoint rejects conversion requests');
 
   stage='browser multi-file STEP upload';browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(30000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
