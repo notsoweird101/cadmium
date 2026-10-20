@@ -25,6 +25,8 @@ jobs:
       - name: Install browser regression engine
         run: npx playwright install --with-deps chromium
       - name: Verify viewer and scroll rendering (no cloud writes)
+        env:
+          TEST_WITH_FIXTURE_FEATURED: "1"
         run: |
           npm start > /tmp/cadmium-test-server.log 2>&1 &
           for i in $(seq 1 30); do

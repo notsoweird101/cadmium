@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUpRight, ArrowRight, Plus, X, Menu, MoveUpRight, Volume
 import { Brand } from './brand';
 import { useApp } from './providers';
 import { AccountNav } from './account-nav';
+import {ContinueViewing} from './workspace-tools';
 const StoryScene = dynamic(() => import('./three/story-scene'), { ssr: false });
 export type StoryState = { progress: number; velocity: number; menu: number; reduced: boolean; mobile: boolean; pointer: { x: number; y: number } };
 const chapters = ['Introduction', 'Precision', 'Assembly', 'Inspection', 'Motion', 'Your next idea'];
@@ -58,7 +59,7 @@ export default function Landing() {
     <div className="chapter-rail" aria-label="Story chapters">{chapters.map((name, i) => <button key={name} aria-label={`Go to ${name}`} aria-current={chapter === i ? 'step' : undefined} className={chapter === i ? 'active' : ''} onClick={() => goTo(i)}><span>{String(i + 1).padStart(2, '0')}</span><i /><span className="rail-tooltip">{name}</span></button>)}</div>
     <main className={menu ? 'story-content menu-hidden' : 'story-content'} inert={menu || undefined}>
       <section className="story-chapter hero-chapter" id="chapter-0">
-        <div className="hero-copy"><div className="eyebrow"><span className="status-spark">✳</span> A NEW PERSPECTIVE ON MAKING</div><h1>Engineering,<br /><span>unfolded.</span></h1><p>There’s more to every model.<br />Get closer. Look deeper. See how it all fits.</p><div className="hero-actions"><Link className="button primary" href="/explore">Explore the models <ArrowUpRight size={19} /></Link><button className="text-button" onClick={() => goTo(1)}>Enter the story <ArrowDown size={16} /></button></div><div className="hero-meta"><span className="live-dot" /> REAL PARTS. REAL-TIME. RIGHT HERE.</div></div>
+        <div className="hero-copy"><ContinueViewing/><div className="eyebrow"><span className="status-spark">✳</span> A NEW PERSPECTIVE ON MAKING</div><h1>Engineering,<br /><span>unfolded.</span></h1><p>There’s more to every model.<br />Get closer. Look deeper. See how it all fits.</p><div className="hero-actions"><Link className="button primary" href="/explore">Explore the models <ArrowUpRight size={19} /></Link><button className="text-button" onClick={() => goTo(1)}>Enter the story <ArrowDown size={16} /></button></div><div className="hero-meta"><span className="live-dot" /> REAL PARTS. REAL-TIME. RIGHT HERE.</div></div>
         <div className="hero-object-label"><span className="label-cross">+</span><div><span className="mono">FIG. 001 — PLANETARY GEARBOX</span><span>Many parts. One beautiful idea.</span></div><svg width="120" height="45" viewBox="0 0 120 45"><path d="M0 44h60l50-40" stroke="currentColor" fill="none"/><circle cx="112" cy="3" r="2" fill="currentColor"/></svg></div>
         <div className="hero-side-caption mono">DESIGNED TO MOVE YOU · EST. 2026</div>
         <div className="hero-bottom"><button className="scroll-prompt" onClick={() => goTo(1)}><span className="scroll-arrow"><ArrowDown size={20} /></span><span>SCROLL TO DISCOVER<br /><small>A story in six dimensions</small></span></button><div className="hero-bottom-note"><span>From the smallest detail</span><span>to the bigger picture. <ArrowUpRight size={15} /></span></div><span className="hero-counter mono">01 <span>/ 06</span></span></div>

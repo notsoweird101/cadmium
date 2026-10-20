@@ -7,9 +7,10 @@ export async function GET(request: NextRequest, { params }: Context) {
   const client = await serverSupabase(); if (!client) return NextResponse.json({ error: 'Community unavailable.' }, { status: 503, headers });
   const { handle } = await params;
   if (!/^[a-z][a-z0-9_]{2,29}$/.test(handle)) return NextResponse.json({ error: 'User not found.' }, { status: 404, headers });
-  const { data: profile } = await client.from('profiles').select('id,handle,username,bio,avatar_url').eq('handle', handle).maybeSingle();
+  const { data: profile } = await client.from('profiles').select('id,handle,username,bio,avatar_url').eq('handle', handle).is('deletion_requested_at',null).maybeSingle();
   if (!profile) return NextResponse.json({ error: 'User not found.' }, { status: 404, headers });
   const user = (await client.auth.getUser()).data.user;
+  if(user&&(await client.rpc('users_blocked',{a:user.id,b:profile.id})).data)return NextResponse.json({error:'User not found.'},{status:404,headers});
   const offset = Math.max(0,Math.min(10000,Number(request.nextUrl.searchParams.get('offset'))||0));
   const [followers, following, relationship, models] = await Promise.all([
     client.from('follows').select('*',{count:'exact',head:true}).eq('followed_id',profile.id),

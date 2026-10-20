@@ -1,0 +1,4 @@
+'use client';import{useEffect}from'react';import{supabase}from'@/lib/supabase';
+// No error messages, URLs, stack traces, email, file names, tokens or model IDs
+// leave the browser. Opt out locally via localStorage['cadmium-diagnostics']='off'.
+export function ErrorMonitor(){useEffect(()=>{if(localStorage.getItem('cadmium-diagnostics')==='off')return;const sent=new Set<string>();const send=(code:string)=>{if(sent.has(code))return;sent.add(code);supabase()?.rpc('record_client_error',{error_code:code}).then(()=>{});};const runtime=()=>send('runtime'),promise=()=>send('promise');window.addEventListener('error',runtime);window.addEventListener('unhandledrejection',promise);return()=>{window.removeEventListener('error',runtime);window.removeEventListener('unhandledrejection',promise);};},[]);return null;}

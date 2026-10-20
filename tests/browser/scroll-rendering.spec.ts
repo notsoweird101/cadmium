@@ -113,7 +113,9 @@ test('hover, wheel zoom, drag and sectioning do not inflate component silhouette
     });
     expect(normals.length).toBeGreaterThan(0);
     for (const normal of normals) normal.forEach((component, index) => expect(component).toBeCloseTo(index === ['X','Y','Z'].indexOf(axis) ? -1 : 0, 5));
-    expect(orangeFraction(await canvas.screenshot())).toBeLessThan(.15);
+    // Wider inspection panels narrow the canvas; a valid Z cross-section now
+    // occupies ~16%. Still reject a sheet, alongside exact cap/mask normals.
+    expect(orangeFraction(await canvas.screenshot())).toBeLessThan(.22);
     await page.screenshot({ path: `artifacts/verification/scroll-fix/viewer-section-${axis}.png` });
   }
   await page.getByRole('button', { name: 'Reset view', exact: true }).click();

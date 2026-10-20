@@ -36,6 +36,14 @@ For production-build testing on a second port, run `npx next start --port 5176`,
 
 ## What is implemented
 
+The [product workspace upgrade](PRODUCT-UPGRADE.md) adds hierarchical/windowed
+assembly trees, permission-respecting shared inspection views, adaptive rendering,
+visual placement/undo, retained revisions with synchronized comparison, a Following
+feed/in-app updates, organized viewer categories, presentation/opening-view and
+thumbnail controls, recent models/private collections, and operational account
+export/deletion, cleanup, storage usage, reports/blocking and privacy-safe error
+counts. Apply migrations 006–008 with the documented checksum-aware runner.
+
 The [assembly/community release guide](FEATURES-ASSEMBLIES-COMMUNITY.md) describes
 multi-file uploads (up to 32 files, 100 MiB total), per-source placement, combined
 preview and original ZIP downloads; consistent all-component X-ray; editable
@@ -117,10 +125,10 @@ This is a substantial working first implementation, not a claim that every produ
 
 - The hero uses local PBR lighting/reflections, **not** the requested 3–4 Blender/Cycles lighting bakes. Its camera uses the explicitly allowed curve fallback. A true baked-texture blend pipeline remains asset-production work.
 - Large-model progressive mesh simplification/LOD streaming, a complete KTX2 texture pipeline, and broader complex-FBX/3MF/IGES fixture coverage remain. Conversion rejects external texture/buffer references instead of silently loading unknown remote dependencies. Draco source conversion is not currently configured in the conversion worker; the viewer has a local Draco decoder.
-- The viewer shows the named mesh leaves under an assembly root; a fully expandable nested assembly tree is a future refinement. Assembly legend labels are HTML rather than individually tracked 3D callouts. Render-mode material changes ease, but there is no dual-render cross-fade for wireframe topology.
+- The viewer now preserves nested source hierarchy; missing source hierarchy is not inferred. Assembly legend labels are HTML rather than individually tracked 3D callouts. Render-mode material changes ease, but there is no dual-render cross-fade for wireframe topology.
 - Measurements are tessellated-surface measurements, not exact analytic B-rep metrology. Stencil section caps assume closed, consistently wound meshes. The slider positions the section plane; an in-canvas translation gizmo is not yet included.
 - Gears are educational visualization assets, not production-certified components. Root fillets, conjugate bevel/worm contact, bearing grooves, hardware fits and collision/strength validation are not manufacturing-verified.
-- Remaining public-release work: allowlist the production callback in Supabase and verify Google consent, verify SMTP/inbox delivery, add expiring orphan-upload cleanup, complete account deletion/export and operator contact details, abuse/virus scanning, expanded accessibility/assistive-technology checks and measured Lighthouse/GPU performance.
+- Remaining operating work: verify current Google/SMTP delivery on configured domains, review reports and maintenance failures, choose operator contact/alerting coverage, malware-scanning certification, expanded accessibility checks and measured native-GPU/Lighthouse performance. The product upgrade supplies account export/deletion and scheduled orphan cleanup; those are no longer just planned features.
 
 ## Project boundaries
 

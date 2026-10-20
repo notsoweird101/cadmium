@@ -27,7 +27,8 @@ function Story({ state, onReady, software }: { state: React.RefObject<StoryState
   const parts = useMemo(() => collectParts(gear), [gear]), spurParts = useMemo(() => collectParts(pair), [pair]);
   const assembly = useRef<THREE.Group>(null), train = useRef<THREE.Group>(null), primary = useRef<THREE.Group>(null);
   const phase = useRef(0), spin = useRef(0), drag = useRef({ active: false, lastX: 0, time: 0, velocity: 0 });
-  const { camera, gl, size } = useThree();
+  const { camera, gl, size, setFrameloop,invalidate } = useThree();
+  useEffect(()=>{const visibility=()=>{setFrameloop(document.hidden?'never':state.current.reduced?'demand':'always');if(!document.hidden)invalidate();};document.addEventListener('visibilitychange',visibility);return()=>document.removeEventListener('visibilitychange',visibility);},[state,setFrameloop,invalidate]);
   const explode = useRef(.48), heroPhase = useRef(0);
   const [sectionActive, setSectionActive] = useState(false);
   const [loadFinale,setLoadFinale]=useState(false);

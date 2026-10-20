@@ -21,7 +21,7 @@ export async function POST(request:NextRequest){
     const uploaded=await uploadAvatar(bytes,user.id);
     const saved=await admin.from('profiles').update({avatar_url:uploaded.url,avatar_public_id:uploaded.publicId}).eq('id',user.id);
     if(saved.error){await deleteAvatar(uploaded.publicId,user.id).catch(()=>{});throw Error('Could not save profile photo.');}
-    let cleanupPending=false;if(old.data.avatar_public_id)try{await deleteAvatar(old.data.avatar_public_id,user.id);}catch{cleanupPending=true;}
+    let cleanupPending=false;if(old.data.avatar_public_id)try{await deleteAvatar(old.data.avatar_public_id,user.id);}catch{cleanupPending=true;await admin.from('maintenance_jobs').insert({kind:'avatar',user_id:user.id,paths:[old.data.avatar_public_id]});}
     return NextResponse.json({avatar_url:uploaded.url,cleanupPending},{headers});
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Photo upload failed.'},{status:400,headers});}
 }

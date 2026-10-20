@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {prepareWireless} from '@/lib/wireless-finale';
 import type {StoryState} from '../landing';
 export function WirelessFinale({state,onReady}:{state:React.RefObject<StoryState>;onReady:()=>void}){
- const {scene}=useGLTF('/models/wireless-assembly.glb');
+ const {scene}=useGLTF('/api/featured/wireless');
  const model=useMemo(()=>prepareWireless(scene),[scene]),rig=useRef<THREE.Group>(null);
  useEffect(()=>{onReady();return()=>{model.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(o.material as THREE.Material).dispose();}});};},[model,onReady]);
  useFrame(()=>{

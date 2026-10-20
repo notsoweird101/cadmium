@@ -1,0 +1,4 @@
+import type{Page}from'@playwright/test';import{readFile}from'node:fs/promises';
+// Public fixture ONLY for credential-free CI rendering. Local/production runs
+// omit the flag and exercise live authorization; never deploy this route stub.
+export async function featuredFixture(page:Page){if(process.env.TEST_WITH_FIXTURE_FEATURED!=='1')return;const bytes=await readFile('tests/fixtures/wireless-assembly.glb');await page.route('**/api/featured/wireless',route=>route.fulfill({contentType:'model/gltf-binary',body:bytes}));await page.route('**/__fixture_wireless.glb',route=>route.fulfill({contentType:'model/gltf-binary',body:bytes}));await page.route('**/api/models/14d126ff-2066-402c-acd1-bd3c71f4215e',route=>route.fulfill({json:{record:{id:'14d126ff-2066-402c-acd1-bd3c71f4215e',title:'Wireless assembly',visibility:'public',part_count:755,bbox:[150,85,34.5]},glbUrl:'/__fixture_wireless.glb',versions:[],annotations:[],uploader:'Fixture'}}));}

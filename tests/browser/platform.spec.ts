@@ -22,9 +22,11 @@ test('viewer loads, selects, isolates, explodes, sections, renders, downloads', 
   await page.getByRole('button', { name: 'Isolate', exact: true }).click(); await expect(page.locator('.hidden-part')).toHaveCount(9);
   await page.getByRole('button', { name: 'Show all parts' }).click(); await expect(page.locator('.hidden-part')).toHaveCount(0);
   await page.getByRole('slider', { name: 'Exploded view', exact: true }).fill('65'); await expect(page.getByText('65%', { exact: true })).toBeVisible();
+  await page.getByRole('tab',{name:'appearance',exact:true}).click();
   await page.getByRole('combobox', { name: 'Render mode' }).selectOption('xray'); await expect(page.getByRole('combobox', { name: 'Render mode' })).toHaveValue('xray');
   await page.getByRole('combobox', { name: 'Render mode' }).selectOption('realistic');
   await page.getByRole('button', { name: 'brass material' }).click(); await expect(page.getByRole('button', { name: 'brass material' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab',{name:'inspect',exact:true}).click();
   await page.getByRole('button', { name: 'Reset view', exact: true }).click();
   await page.getByRole('switch', { name: 'Enable section plane' }).click(); await expect(page.getByRole('switch', { name: 'Enable section plane' })).toBeChecked();
   await page.getByRole('slider', { name: 'Section plane position' }).fill('45');

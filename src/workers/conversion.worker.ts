@@ -66,7 +66,7 @@ worker.onmessage = async ({ data }: MessageEvent<{ buffer: ArrayBuffer; filename
     if (!['STEP','STP','IGES','IGS'].includes(ext)) loaded.scale.multiplyScalar(unit === 'm' ? 1000 : unit === 'in' ? 25.4 : 1);
     group.add(placeAssemblySource(loaded, input, sourceIndex));
     }
-    centerAssembly(group);
+    const sourceCenter=centerAssembly(group).toArray();
     const info = inspectGroup(group);
     if (!info.parts || !info.triangles || !info.dimensions.every(Number.isFinite)) throw new Error('The file contains no viewable triangle geometry.');
     let i = 0; group.traverse(o => { if (o instanceof THREE.Mesh) { o.name ||= `Part ${++i}`; const p = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); o.userData.explode = p.clone().normalize().multiplyScalar(Math.max(...info.dimensions) * .28).toArray(); } });
@@ -78,6 +78,6 @@ worker.onmessage = async ({ data }: MessageEvent<{ buffer: ArrayBuffer; filename
     await doc.transform(dedup(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
     const bytes = await io.writeBinary(doc);
     worker.postMessage({ type: 'progress', progress: 90, stage: 'Preparing your preview' });
-    worker.postMessage({ type: 'complete', glb: bytes.buffer, info }, [bytes.buffer]);
+    worker.postMessage({ type: 'complete', glb: bytes.buffer, info, sourceCenter }, [bytes.buffer]);
   } catch (error) { worker.postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Conversion failed. Try re-exporting this model as STEP or STL.' }); }
 };

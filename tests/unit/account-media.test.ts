@@ -11,7 +11,7 @@ vi.mock('server-only',()=>({}));
 import {cloudinaryConfig,cloudinarySignature,uploadAvatar} from '../../src/lib/cloudinary';
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 it('keeps the exact uploaded assembly bounds and triangle count after batching',async()=>{
- const bytes=readFileSync('public/models/wireless-assembly.glb');const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+ const bytes=readFileSync('tests/fixtures/wireless-assembly.glb');const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
  const a=new THREE.Box3().setFromObject(scene),result=prepareWireless(scene),b=new THREE.Box3().setFromObject(result);
  expect(result.userData.sourceParts).toBe(755);expect(result.children.length).toBeLessThan(100);
  expect(a.min.distanceTo(b.min)).toBeLessThan(.001);expect(a.max.distanceTo(b.max)).toBeLessThan(.001);

@@ -6,7 +6,7 @@ import { Edges } from '@react-three/drei';
 import { xrayStyle } from '@/lib/render-material';
 export type RenderMode = 'realistic' | 'clay' | 'wireframe' | 'xray' | 'edges';
 export type MaterialPreset = 'original' | 'steel' | 'aluminum' | 'brass' | 'plastic' | 'carbon';
-export type PartInfo = { id: string; name: string; dimensions: number[]; mesh: THREE.Mesh };
+export type PartInfo = { id: string; name: string; dimensions: number[]; mesh: THREE.Mesh; groups:{id:string;label:string}[] };
 const materialColors = { original: '#9fa9ac', steel: '#8b9ea8', aluminum: '#d4dadb', brass: '#bc8c4e', plastic: '#e56e43', carbon: '#242c30' };
 export function collectParts(group: THREE.Object3D): PartInfo[] {
   const result: PartInfo[] = [];
@@ -15,7 +15,11 @@ export function collectParts(group: THREE.Object3D): PartInfo[] {
     if (!(object instanceof THREE.Mesh)) return;
     object.geometry.computeBoundingBox();
     const dimensions = object.geometry.boundingBox!.getSize(new THREE.Vector3()).multiply(object.getWorldScale(new THREE.Vector3())).toArray();
-    result.push({ id: object.uuid, name: object.userData.displayName ?? (object.name.replace(/_/g, ' ') || `Part ${result.length + 1}`), dimensions, mesh: object });
+    const chain:THREE.Object3D[]=[];for(let p:THREE.Object3D|null=object;p&&p!==group;p=p.parent)chain.unshift(p);
+    let path='';const groups:{id:string;label:string}[]=[];
+    chain.forEach((p,i)=>{path+='/'+(p.parent?.children.indexOf(p)??0);if(i<chain.length-1)groups.push({id:'group'+path,label:p.userData.displayName||p.name||'Subassembly'});});
+    // Path IDs survive reloading the SAME revision. Random UUIDs do not.
+    result.push({ id: 'part'+path, groups, name: object.userData.displayName ?? (object.name.replace(/_/g, ' ') || `Part ${result.length + 1}`), dimensions, mesh: object });
   });
   return result;
 }
@@ -32,7 +36,7 @@ export function ModelScene({ parts, selected, hovered, hidden, explode = 0, mode
   const invalidate = useThree(s => s.invalidate);
   useFrame((_, dt) => { if (root.current && entrance && Math.abs(root.current.scale.x - scale) > .000001) { root.current.scale.setScalar(THREE.MathUtils.damp(root.current.scale.x, scale, 7, Math.min(dt, .05))); invalidate(); } });
   return <group ref={root} scale={entrance ? scale * .9 : scale}>
-    {parts.map((part, index) => <ScenePart key={part.id} part={part} index={index} active={selected === part.id} hovered={hovered === part.id} hidden={hidden?.has(part.id)} explode={explode} mode={mode} preset={preset} playing={playing} animationSpeed={animationSpeed} clipping={clipping} onSelect={onSelect} onHover={onHover} onPoint={onPoint} phaseRef={phaseRef} explodeRef={explodeRef} hoverBlockedUntil={hoverBlockedUntil} />)}
+    {parts.map((part, index) => <ScenePart key={part.id} part={part} index={index} active={selected === part.id || selected==='root' || part.groups.some(g=>g.id===selected)} hovered={hovered === part.id} hidden={hidden?.has(part.id)} explode={explode} mode={mode} preset={preset} playing={playing} animationSpeed={animationSpeed} clipping={clipping} onSelect={onSelect} onHover={onHover} onPoint={onPoint} phaseRef={phaseRef} explodeRef={explodeRef} hoverBlockedUntil={hoverBlockedUntil} />)}
   </group>;
 }
 function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset, playing, clipping, onSelect, onHover, onPoint, phaseRef, explodeRef, hoverBlockedUntil, animationSpeed }: {
@@ -45,6 +49,7 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
   const ref = useRef<THREE.Mesh>(null);
   const mat = useRef<THREE.MeshStandardMaterial>(null);
   const phase = useRef(0);
+  const targetPosition=useMemo(()=>new THREE.Vector3(),[]);
   const invalidate = useThree(s => s.invalidate);
   const local = useMemo(() => {
     part.mesh.updateWorldMatrix(true, false);
@@ -61,7 +66,7 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
     if (!ref.current) return;
     delta = Math.min(delta, .05);
     if (playing) phase.current += delta * .6 * animationSpeed;
-    const target = local.position.clone();
+    const target = targetPosition.copy(local.position);
     if (part.mesh.userData.orbitRatio) target.applyAxisAngle(new THREE.Vector3(0, 0, 1), (phaseRef?.current ?? phase.current) * part.mesh.userData.orbitRatio);
     target.addScaledVector(local.dir, explodeRef?.current ?? explode);
     if (explodeRef) ref.current.position.copy(target); else ref.current.position.lerp(target, 1 - Math.exp(-12 * delta));
@@ -72,7 +77,7 @@ function ScenePart({ part, index, active, hovered, hidden, explode, mode, preset
     if (mat.current) mat.current.color.lerp(color, 1 - Math.exp(-8 * delta));
     if (playing || ref.current.position.distanceToSquared(target) > .0001 || (mat.current && Math.abs(mat.current.color.r - color.r) + Math.abs(mat.current.color.g - color.g) + Math.abs(mat.current.color.b - color.b) > .003)) invalidate();
   });
-  return <mesh ref={ref} name={`cadmium-part:${part.id}`} userData={{ partId: part.id, displayName: part.name }} geometry={part.mesh.geometry} scale={local.scale} position={local.position} rotation={local.base} visible={!hidden}
+  return <mesh ref={ref} name={`cadmium-part:${part.id}`} userData={{ partId: part.id, displayName: part.name, userHidden:!!hidden, selected:active }} geometry={part.mesh.geometry} scale={local.scale} position={local.position} rotation={local.base} visible={!hidden}
     onPointerMove={e => { if (e.buttons || performance.now() < (hoverBlockedUntil?.current ?? 0)) return; e.stopPropagation(); onHover?.(part.id); }} onPointerOut={() => onHover?.(null)}
     onClick={e => { if (e.delta > 3) return; e.stopPropagation(); if (onPoint) onPoint({ point: e.point, mesh: e.object as THREE.Mesh, faceIndex: e.faceIndex, normal: e.face?.normal }); else onSelect?.(part.id); }}>
     {mode === 'xray' ? <meshBasicMaterial {...xrayStyle} color={active ? '#f0bd91' : hovered ? '#a4d5df' : xrayStyle.color} clippingPlanes={clipping} /> : <meshStandardMaterial ref={mat} color={local.color} metalness={mode === 'clay' || preset === 'plastic' ? .05 : preset === 'original' ? local.original.metalness ?? .7 : .87} roughness={mode === 'clay' ? .8 : preset === 'carbon' ? .5 : preset === 'original' ? local.original.roughness ?? .3 : .3}

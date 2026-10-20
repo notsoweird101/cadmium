@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "installCommand": "npm ci",
+  "crons": [{ "path": "/api/maintenance", "schedule": "20 3 * * *" }],
   "functions": {
     "src/app/api/uploads/route.ts": { "maxDuration": 60 },
     "src/app/api/models/[id]/route.ts": { "maxDuration": 60 }

@@ -47,6 +47,11 @@
 
 ## Real wireless model provenance
 
+**Product-upgrade update:** the static public GLB was removed. The live feature
+now goes through `/api/featured/wireless`, which rechecks source visibility and
+refuses private/deleted models. The paragraph below records the earlier release;
+see [PRODUCT-UPGRADE.md](PRODUCT-UPGRADE.md) for current revocation behavior.
+
 Source: [Wireless assembly](https://cadmium-exoticmushboom101.vercel.app/model/14d126ff-2066-402c-acd1-bd3c71f4215e).
 Both the original STEP and the existing optimized GLB were downloaded through the
 website's authorized public model endpoint, as requested. The local Downloads
