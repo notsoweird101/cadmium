@@ -3,11 +3,26 @@
 ## Addresses
 
 - Public website: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)
-- Private source repository: [ExoticMushboom101/cadmium](https://github.com/ExoticMushboom101/cadmium)
-- Deployments and checks: [GitHub Actions](https://github.com/ExoticMushboom101/cadmium/actions)
+- Private source repository: [notsoweird101/cadmium](https://github.com/notsoweird101/cadmium)
+- Deployments and checks: [GitHub Actions](https://github.com/notsoweird101/cadmium/actions)
 - Vercel project: [Salt's projects / CADmium](https://vercel.com/salts-projects-0a32feea/cadmium-exoticmushboom101)
 
 Deployed 2026-10-19 through the user's authenticated GitHub and Vercel accounts. This is a public Vercel production site, not a localhost link. The source repository is private.
+
+## GitHub account change - 2026-10-22
+
+- The user selected **notsoweird101** as the new GitHub account for CADmium. Its private repository now contains `main` and the separate `docker/standalone-verification` branch, with their existing history preserved.
+- Local `origin` points to the new repository. The former repository is retained as `legacy-origin`; it was not deleted or transferred. Other application remotes were not changed.
+- GitHub CLI authentication uses the OS keyring; credentials must never appear in source, remote URLs, or logs. The token shared in chat should be revoked and replaced through secure authentication because it is exposed and broadly privileged.
+- The Vercel account/project was **not transferred**. Keeping it preserves the production URL, runtime environment, stored files, and authentication callbacks.
+- Native Git linking was rejected with `repo_not_found` even though GitHub authenticated access confirms the repository exists. The current Vercel GitHub App does not have access to the new private repository.
+- Creating a CI token with the local Vercel OAuth session was rejected with `Cannot create tokens for this app`. Existing encrypted GitHub secrets cannot be read back or copied from the former repository. `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` were configured for the new repository; `VERCEL_TOKEN` remains missing.
+
+**Automatic deployment from the new repository remains blocked.** To connect it natively, authorize the [Vercel GitHub App](https://github.com/apps/vercel) for **notsoweird101/cadmium**, then select that repository in the existing [Vercel project's Git settings](https://vercel.com/salts-projects-0a32feea/cadmium-exoticmushboom101/settings/git). For the Actions-based connection instead, create a suitable Vercel deployment token in [Vercel account settings](https://vercel.com/account/tokens) and add it as `VERCEL_TOKEN` through [the new repository's Actions secrets settings](https://github.com/notsoweird101/cadmium/settings/secrets/actions), along with `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from the local Vercel project link. Never post tokens in chat. Use one production deployment connection, not both.
+
+Local verification during the account change passed all 71 unit tests. The preceding source release's GitHub browser job had 12 passing and 5 timed-out scenarios; that pre-existing CI issue is not certified as fixed by copying the repository.
+
+The uploaded version was deployed successfully through the authenticated Vercel CLI on 2026-10-22. Vercel's production build and TypeScript validation passed, and anonymous requests to the canonical home and Explore pages both returned HTTP 200. This verifies a manual deployment, not an automatic Git connection; no live database-write tests were run during this account change.
 
 ## Required Supabase production callback setting
 
@@ -25,9 +40,9 @@ Until the Supabase setting is saved, Google and email-link returns can still lan
 
 ## Deployment flow and credentials
 
-Pushes to `main` trigger [the production workflow](.github/workflows/deploy.yml): install with Node 24, run unit tests, then submit the source to Vercel for its production build. The [checks workflow](.github/workflows/checks.yml) also verifies unit tests and a fresh Next.js build. Both workflows passed for the initial release.
+Once the new repository's deployment credentials are configured, pushes to `main` trigger [the production workflow](.github/workflows/deploy.yml): check credential availability, install with Node 24, run unit tests, then submit the source to Vercel for its production build. The [checks workflow](.github/workflows/checks.yml) also verifies unit tests, a fresh Next.js build, and browser regressions. Both workflows passed for the initial release in the former repository; see the current account-change status above.
 
-Vercel's existing GitHub App installation could not access the newly created private repository, so GitHub Actions is the deployment connection. The Vercel project is intentionally not represented as a native Git-linked import. Repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` are configured; no secret values are committed.
+The former repository deployed using GitHub Actions rather than a native Git-linked import. Its repository secrets were not migrated automatically. The new repository requires its own `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`; no secret values are committed. Local authenticated CLI deployment remains separate from automatic Git deployment.
 
 Production Vercel environment:
 
@@ -39,7 +54,7 @@ Production Vercel environment:
 
 Preview deployments intentionally have no production Supabase service key. Do not add production secrets to pull-request build jobs or fork previews.
 
-## Production verification
+## Historical production verification - initial release
 
 - GitHub deployment job and clean-build checks passed.
 - **71 live lifecycle/security checks passed against the public Vercel origin**: real browser password login, saved models, signed uploads/finalization/downloads, private/unlisted/public access boundaries, immutable paths, annotations, quota, cross-origin/non-owner deletion rejection, and browser deletion of the record plus its three files.

@@ -6,9 +6,9 @@ A visual-first CAD viewing platform, built alongside the existing workspace apps
 
 **Public site: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)**
 
-[Private GitHub repository](https://github.com/ExoticMushboom101/cadmium) · [Deployment guide and production callback setting](DEPLOYMENT.md)
+[Private GitHub repository](https://github.com/notsoweird101/cadmium) · [Deployment guide and production callback setting](DEPLOYMENT.md)
 
-Pushes to `main` deploy through GitHub Actions to Vercel. The hosted site passed 71 live lifecycle/security checks and four focused browser scenarios. Google now reaches its sign-in page, but Supabase still needs the production callback allowlisted as described in the deployment guide. Password login for confirmed accounts is verified.
+The source moved to **notsoweird101/cadmium** on 2026-10-22; local `origin` now targets that private repository. The existing Vercel project and canonical site remain unchanged. Automatic deployment from the new repository is **not configured yet**: Vercel's GitHub App cannot access it, and the CLI OAuth session cannot create a CI token. See the deployment guide for the exact remaining setup. The hosted site's earlier release passed 71 live lifecycle/security checks and four focused browser scenarios. Google now reaches its sign-in page, but Supabase still needs the production callback allowlisted as described in the deployment guide. Password login for confirmed accounts is verified.
 
 Local development requires Node.js 24.
 

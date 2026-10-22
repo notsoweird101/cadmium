@@ -18,6 +18,20 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
+      # The new GitHub account does not inherit the former repo's encrypted secrets.
+      # Fail explicitly rather than reporting a source push as a production deploy.
+      - name: Check deployment credentials
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          missing=0
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing $name. Configure Actions secrets for this repository; see DEPLOYMENT.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,8 +39,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # Vercel's GitHub App cannot see this private repo. GitHub Actions is the
-      # authorized deploy connection instead; credentials live in repo secrets.
+      # Vercel's GitHub App cannot see this private repo. GitHub Actions can be
+      # the deploy connection once this repo has its own encrypted credentials.
       # Runtime secrets are held by Vercel, never committed or sent to browsers.
       - name: Deploy production
         env:
