@@ -25,6 +25,17 @@ Local verification during the account change passed all 71 unit tests. The prece
 
 An initial manual CLI deployment of the pre-existing application commit succeeded on 2026-10-22; Vercel's production build and TypeScript validation passed. After committing the repository-change documentation under **notsoweird101**, the next deployment was blocked by the author permission check above. The canonical home and Explore pages still return HTTP 200 from the successful deployment. The latest account-change commit is uploaded to GitHub but **not deployed**. No live database-write tests were run during this account change.
 
+## Authorization retry - 2026-10-22
+
+After the user reported authorizing Vercel, the existing project was checked again:
+
+- Local GitHub authentication still identifies **notsoweird101**, with administrator access to the private repository. Local Vercel authentication still identifies **exoticmushboom101**, the existing project owner's Vercel account.
+- The project still has no native Git link. Both the project-link API and `vercel git connect` rejected **notsoweird101/cadmium**.
+- Vercel's GitHub namespace lookup returned **401 / `github_response_error`**, with upstream GitHub **`Bad credentials`**. This is Vercel's stored Git provider connection, not the local GitHub CLI credential.
+- A new production deployment was again **BLOCKED** because the new commit author lacks permission for the existing Vercel project. The canonical production home still returns HTTP 200; no new release was promoted.
+
+**Next required account action:** in the Vercel account that owns this project, open [Account Settings -> Authentication](https://vercel.com/account/authentication) and reconnect the GitHub provider using **notsoweird101**. GitHub App installation/repository selection alone does not repair the saved account-level OAuth connection. Confirm that the new commit identity is authorized for this project/team, then connect the repository in [Project Settings -> Git](https://vercel.com/salts-projects-0a32feea/cadmium-exoticmushboom101/settings/git). Vercel's [commit troubleshooting guide](https://vercel.com/kb/guide/commits-not-triggering-deployments) explains the account identity restrictions. No authentication removal, team transfer, identity substitution, or access-check bypass was performed by the agent.
+
 ## Required Supabase production callback setting
 
 The Google OAuth registration update was verified: Google's authorization endpoint now opens its sign-in page instead of returning `redirect_uri_mismatch`. Completing Google consent with a personal account is not automated.

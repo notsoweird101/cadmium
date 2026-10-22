@@ -12,6 +12,8 @@ The source moved to **notsoweird101/cadmium** on 2026-10-22; local `origin` now 
 
 Local development requires Node.js 24.
 
+The authorization retry still failed: Vercel's saved GitHub provider returns **401 / Bad credentials**, and deployment remains blocked for the new commit author. Reconnect **notsoweird101** in the existing project owner's [Vercel account authentication settings](https://vercel.com/account/authentication), then reconnect the project repository. See the deployment guide's authorization retry section; the live site was not replaced by a blocked deployment.
+
 ```sh
 cd cadmium
 npm install
