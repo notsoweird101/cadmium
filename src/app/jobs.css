@@ -1,0 +1,64 @@
+.jobs-page{max-width:1080px;margin:0 auto;padding:60px 35px 80px}
+.jobs-page .page-heading{margin-bottom:24px}
+.jobs-page p,.background-upload p{font-size:12px;line-height:1.8;color:var(--muted)}
+.jobs-page section,.job-card,.background-upload{min-width:0}
+.job-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:20px 0}
+.jobs-section-heading,.notification-inbox>header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:28px 0 16px}
+.jobs-section-heading h2,.notification-inbox h2,.background-upload h2{font-size:19px;font-weight:400;letter-spacing:-.02em}
+.job-list{display:grid;gap:16px}
+.job-card,.notification-inbox,.background-upload{padding:24px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.job-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.job-card .eyebrow{font-size:8px;color:var(--muted);margin-bottom:10px}
+.job-card h2{font-size:22px;font-weight:400}
+.job-card h2 a{display:inline-flex;align-items:center;gap:12px}
+.job-card p{margin-top:14px;overflow-wrap:anywhere}
+.job-card .job-meta{font-size:11px}
+.job-stage{border:1px solid var(--border);border-radius:20px;padding:7px 12px;font:11px var(--mono);text-transform:capitalize;white-space:nowrap}
+.stage-ready{color:var(--accent);border-color:var(--accent)}
+.stage-failed,.stage-expired{border-style:dashed}
+.job-stages{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:22px 0;color:var(--muted);font:10px var(--mono)}
+.job-stages li{border:1px solid var(--border);padding:8px;border-radius:4px}
+.job-stages [aria-current=step]{background:var(--accent-dark);border-color:var(--accent);color:var(--accent)}
+.job-card .job-actions{margin-bottom:0}
+.jobs-page .form-error,.background-upload .form-error{color:var(--text)}
+.notification-inbox{margin-top:36px;scroll-margin-top:90px}
+.notification-inbox>header{margin-top:0}
+.notification-inbox>header>span{font:11px var(--mono);color:var(--muted)}
+.notification-inbox ul{list-style:none;margin:20px 0 0;padding:0}
+.notification-inbox li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;border-top:1px solid var(--border)}
+.notification-inbox li>div{min-width:0;overflow-wrap:anywhere;line-height:1.7}
+.notification-inbox li a{font-size:13px}
+.notification-inbox li time{display:block;color:var(--muted);font-size:10px;margin-top:6px}
+.notification-unread a{color:var(--accent)}
+.notification-inbox .button{flex-shrink:0}
+.platform-header .jobs-nav{position:relative;flex-shrink:0}
+.jobs-badge{position:absolute;right:-6px;top:-4px;min-width:16px;padding:2px 4px;border-radius:12px;background:var(--accent);color:var(--bg);font:9px var(--mono);text-align:center}
+.background-upload{margin:24px 0}
+.background-upload>p{margin-top:12px}
+.background-upload fieldset{display:flex;flex-direction:column;gap:20px;padding:0;margin:0;border:0;min-width:0}
+.background-upload fieldset:disabled{opacity:.7}
+.background-upload .job-actions{margin:0}
+.background-upload .button{font-size:11px;white-space:normal;text-align:left}
+.job-transfer{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--border);padding-top:20px;font-size:12px;line-height:1.7}
+.job-transfer progress{display:block;margin-top:9px;accent-color:var(--accent)}
+.job-transfer output,.job-transfer small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.job-download .dropdown{width:290px;max-width:calc(100vw - 28px)}
+.job-download .job-download-note{font-size:10px;line-height:1.7;color:var(--muted);padding:10px 12px;white-space:normal}
+.job-download .form-error{margin:8px;white-space:normal}
+.jobs-page .button,.background-upload button,.notification-inbox button{min-height:40px}
+@media(max-width:767px){
+  .jobs-page{padding:36px 6% 55px}
+  .jobs-page .page-heading h1{font-size:38px}
+  .job-card,.notification-inbox,.background-upload{padding:18px}
+  .notification-inbox li{align-items:flex-start;flex-direction:column;gap:12px}
+  .job-card h2{font-size:20px}
+  .job-stage{font-size:10px;padding:6px 9px}
+  .platform-header:has(.jobs-nav){flex-wrap:wrap;height:auto;min-height:69px;padding-top:10px;padding-bottom:10px}
+  .platform-header:has(.jobs-nav) nav{order:3;flex-basis:100%;justify-content:flex-start}
+  .platform-header:has(.jobs-nav) .header-actions{margin-left:auto}
+  .viewer-page .platform-header:has(.jobs-nav){min-height:58px}
+}
+@media(max-width:480px){
+  .platform-header:has(.jobs-nav) .account-trigger>.account-name{display:none}
+  .jobs-section-heading,.notification-inbox>header{flex-wrap:wrap}
+}

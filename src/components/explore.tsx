@@ -5,7 +5,8 @@ import dynamic from 'next/dynamic';
 import { ArrowUpRight, ArrowRight, Search, SlidersHorizontal, Box, Layers3, Plus, X, ChevronDown } from 'lucide-react';
 import { PlatformHeader } from './platform-header';
 import { samples, type ModelRecord } from '@/lib/catalog';
-import { supabase } from '@/lib/supabase';
+import { backendConfigured } from '@/lib/supabase';
+import { apiJson } from '@/lib/api-client';
 import { useApp } from './providers';
 const Preview = dynamic(() => import('./three/preview'), { ssr: false });
 export function ModelCard({ model, index = 0 }: { model: ModelRecord; index?: number }) {
@@ -24,7 +25,15 @@ export default function Explore() {
   const { notify,user } = useApp();
   const [following,setFollowing]=useState(false),[feed,setFeed]=useState<ModelRecord[]>([]),[feedOffset,setFeedOffset]=useState(0),[feedError,setFeedError]=useState('');
   useEffect(()=>{if(!following||!user)return;let alive=true;fetch('/api/feed?offset='+feedOffset).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(alive){setFeed(d.models);setFeedError('');}}).catch(e=>{if(alive)setFeedError(e.message);});return()=>{alive=false;};},[following,user?.id,feedOffset]);
-  useEffect(() => { const client = supabase(); if (!client) return; const systemIds = samples.map((_, i) => `ca000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`); client.from('models').select('*').eq('visibility', 'public').not('id', 'in', `(${systemIds.join(',')})`).order('created_at', { ascending: false }).limit(100).then(async ({ data, error }) => { if (error) { notify('Community models are temporarily unavailable. Original samples are ready to explore.'); return; } const publicModels = await Promise.all((data ?? []).map(async m => { const { data: signed } = m.thumbnail_path ? await client.storage.from('models').createSignedUrl(m.thumbnail_path, 300) : { data: null }; return { ...m, parts: m.part_count, category: 'Community', thumbnail_url: signed?.signedUrl } as ModelRecord; })); setModels([...samples, ...publicModels]); }); }, [notify]);
+  useEffect(() => {
+    if (!backendConfigured) return;
+    const controller = new AbortController();
+    setModels(samples);
+    apiJson<{models: ModelRecord[]}>('/api/models', { signal: controller.signal })
+      .then(({ models }) => { if (!controller.signal.aborted) setModels([...samples, ...models]); })
+      .catch(() => { if (!controller.signal.aborted) notify('Community models are temporarily unavailable. Original samples are ready to explore.'); });
+    return () => controller.abort();
+  }, [notify, user?.id]);
   const filtered = (following?feed:models).filter(m => (category === 'All models' || (category === 'Motion' ? m.tags.includes('Motion') : m.category === category || m.tags.includes(category))) && `${m.title} ${m.tags.join(' ')} ${m.description}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title) : sort === 'parts' ? b.parts - a.parts : 0);
   return <><PlatformHeader /><main className="explore-page page-enter"><section className="explore-heading"><div><div className="eyebrow"><span className="orange-line" /> A LIBRARY OF POSSIBILITIES</div><h1>Built to be<br /><span className="muted-heading">looked into.</span></h1><p>Get closer to great engineering. Open a model.<br className="desktop-only" /> Take it apart. Find a new perspective.</p></div><div className="explore-feature-note"><div className="outline-orbit"><Box size={28} strokeWidth={1} /></div><span className="mono">NOT JUST A PREVIEW.<br />A WHOLE NEW POINT OF VIEW.</span><Link href="/upload">Share something you made <ArrowUpRight size={16} /></Link></div></section>
     <div className="feed-tabs"><button aria-pressed={!following} onClick={()=>setFollowing(false)}>Discover</button><button aria-pressed={following} onClick={()=>{setFollowing(true);setCategory('All models');}}>Following</button>{following&&!user&&<Link href="/sign-in?next=/explore">Sign in for your following feed</Link>}{following&&user&&<><button disabled={!feedOffset} onClick={()=>setFeedOffset(Math.max(0,feedOffset-24))}>Previous</button><button disabled={feed.length<24} onClick={()=>setFeedOffset(feedOffset+24)}>Next</button></>}{feedError&&<p role="alert">{feedError}</p>}</div>

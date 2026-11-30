@@ -11,26 +11,120 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CADMIUM_JOBS_ENABLED: "false"
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - "127.0.0.1::6379"
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 1s
+          --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_VHOST: cadmium-test
+          RABBITMQ_DEFAULT_USER: cadmium_fixture
+          RABBITMQ_DEFAULT_PASS: cadmium-local-broker-test-only
+          RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+        ports:
+          - "127.0.0.1::5672"
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.12.8'
+      - name: Install locked backend development dependencies
+        working-directory: backend
+        run: uv sync --locked --python 3.11 --group dev
+      - name: Install the standalone Node 24 converter without lifecycle scripts
+        run: npm ci --prefix backend/converter --ignore-scripts --no-audit --no-fund
+      - name: Prepare native sandbox prerequisites without weakening host policy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          node_path="$(command -v node)"
+          if [ "$(realpath "$node_path")" != /usr/local/bin/node ]; then
+            sudo install -m 0755 "$node_path" /usr/local/bin/node
+          fi
+          /usr/local/bin/node --version
+      - name: Require the real Linux namespace sandbox (never silently skip)
+        working-directory: backend
+        env:
+          CADMIUM_CONVERTER_NODE: /usr/local/bin/node
+        run: uv run --locked --no-env-file --python 3.11 python scripts/check_worker_sandbox.py
+      - name: Verify converter geometry and CPU thumbnails
+        run: npm test --prefix backend/converter
+      # No cloud writes: real SQL/RabbitMQ plus local HTTP Auth/REST/Storage emulation.
+      # Packaged PostgreSQL binds loopback itself; preserve the strict server-address/ownership guards.
+      - name: Verify FastAPI, Redis, SQL jobs, real prefork and sandboxed conversion once
+        working-directory: backend
+        env:
+          CADMIUM_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
+          CADMIUM_TEST_BROKER_URL: amqp://cadmium_fixture:cadmium-local-broker-test-only@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/cadmium-test
+        run: uv run --locked --no-env-file --python 3.11 python scripts/verify_jobs_local.py --temporary-database --all-tests
       - run: npm ci
+      - name: Verify migration 009 pure guards without connecting to SQL
+        run: |
+          node --import tsx --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { parseArguments, validateTarget, checksum, stripTransaction, checkLedger } from './scripts/migrate-009.ts';
+          const ref = 'abcdefghijklmnopqrst';
+          const env = { SUPABASE_URL: `https://${ref}.supabase.co`, DATABASE_URL: `postgresql://postgres:fixture-only@db.${ref}.supabase.co/postgres?sslmode=require` };
+          assert.equal(parseArguments([]).mode, 'check');
+          assert.throws(() => parseArguments(['--check', '--apply']));
+          assert.equal(validateTarget(env, parseArguments([])).host, `db.${ref}.supabase.co`);
+          assert.throws(() => validateTarget(env, parseArguments(['--apply'])));
+          assert.equal(validateTarget(env, parseArguments(['--apply', '--confirm-project', ref])).ref, ref);
+          assert.throws(() => validateTarget({ ...env, DATABASE_URL: env.DATABASE_URL + '&sslcert=untrusted' }, parseArguments([])));
+          assert.equal(stripTransaction('-- fixture\nbegin;\nselect 1;\ncommit;'), '-- fixture\nselect 1;');
+          assert.throws(() => stripTransaction('begin;\ncommit;\nselect 1;'));
+          const migrations = ['006', '007', '008', '009'].map(name => ({ name, checksum: checksum(name), sql: '' }));
+          const ledger = migrations.slice(0, 3);
+          assert.equal(checkLedger(migrations, ledger), 'pending');
+          assert.equal(checkLedger(migrations, migrations), 'already_applied');
+          assert.throws(() => checkLedger(migrations, ledger.slice(1)));
+          assert.throws(() => checkLedger(migrations, [...ledger, { name: '009', checksum: checksum('different') }]));
+          console.log('Migration guards passed; no SQL connection opened.');
+          JS
       - run: npm test
       # A fresh build generates Next's route types before TypeScript validation.
-      # Never run seeds or live database tests in CI or for pull requests.
+      # Never run seeds, migration --apply, or cloud database tests in CI or pull requests.
       - run: npm run build
+      - run: npm run typecheck
       - name: Install browser regression engine
         run: npx playwright install --with-deps chromium
-      - name: Verify viewer and scroll rendering (no cloud writes)
+      - name: Verify Next → FastAPI and viewer regressions (no cloud credentials)
         env:
           TEST_WITH_FIXTURE_FEATURED: "1"
+          CADMIUM_API_URL: http://127.0.0.1:8015
+          CADMIUM_GATEWAY_SECRET: ci-only-gateway-fixture
+          NEXT_PUBLIC_SITE_URL: http://localhost:5175
         run: |
+          (cd backend && exec uv run --locked --python 3.11 uvicorn cadmium_api.main:app --host 127.0.0.1 --port 8015 --no-access-log) > /tmp/cadmium-api-test.log 2>&1 &
           npm start > /tmp/cadmium-test-server.log 2>&1 &
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:5175/explore > /dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:8015/healthz > /dev/null && curl -fsS http://localhost:5175/explore > /dev/null; then break; fi
             sleep 1
           done
+          curl -fsS http://127.0.0.1:8015/healthz
+          curl -fsS http://localhost:5175/api/jobs/capabilities | node -e "const d = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); require('node:assert/strict').equal(d.enabled, false)"
+          curl -fsS http://localhost:5175/api/conversions/f3d | node -e "const d = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); require('node:assert/strict').equal(d.available, false)"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://localhost:5175/api/conversions/f3d)" = 410
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://untrusted.example' http://localhost:5175/api/uploads)" = 403
           npm run test:e2e -- --reporter=list
+      - name: Verify compiled jobs UI with isolated desktop and mobile fixtures
+        run: npm run test:jobs

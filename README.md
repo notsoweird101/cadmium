@@ -2,6 +2,10 @@
 
 A visual-first CAD viewing platform, built alongside the existing workspace apps without modifying them. Original art direction: deep olive/near-black, warm machined metal, pale sage typography, and molten orange. The six-chapter story borrows only the idea of continuous cinematic scroll from Resn's [Pioneer experience](https://www.awwwards.com/resns-pioneer-corn-revolutionized-wins-site-of-the-month-july-2020.html), not its branding, assets, words, or code.
 
+**Local source now uses FastAPI for the application backend.** The frontend, browser CAD conversion, Supabase project/schema, and OAuth callback remain unchanged. The public Vercel release still uses its previous backend; the Python service has not been deployed. Start here: [backend setup and cutover](backend/README.md) · [high-level design](backend/HLD.md) · [low-level design](backend/LLD.md).
+
+**Local background-job implementation:** [learn Celery/RabbitMQ first, then CADmium's architecture and reliability](/Users/softage/Designer%20Projects/starter/cadmium/backend/JOBS.md) · [every added backend line explained](/Users/softage/Designer%20Projects/starter/cadmium/backend/docs/jobs/BACKEND-LINES.md). Covers STEP/STP processing, signed-in model-download preparation and in-app notices. Jobs default **off**; this is not production activation or a queued account-export implementation. The tutorial links all companion guides and verified/unverified release gates.
+
 ## Run
 
 **Public site: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)**
@@ -10,15 +14,11 @@ A visual-first CAD viewing platform, built alongside the existing workspace apps
 
 The source moved to **notsoweird101/cadmium** on 2026-10-22; local `origin` now targets that private repository. The existing Vercel project and canonical site remain unchanged. Deployment from the new identity is **blocked**: its commit author lacks Vercel project permission, Vercel's GitHub App cannot access the private repository, and the CLI OAuth session cannot create a CI token. The existing production site remains online. See the deployment guide for the exact remaining setup. The hosted site's earlier release passed 71 live lifecycle/security checks and four focused browser scenarios. Google now reaches its sign-in page, but Supabase still needs the production callback allowlisted as described in the deployment guide. Password login for confirmed accounts is verified.
 
-Local development requires Node.js 24.
+Local development requires Node.js 24 for the website and Python 3.11+ with `uv` for the API.
 
 The authorization retry still failed: Vercel's saved GitHub provider returns **401 / Bad credentials**, and deployment remains blocked for the new commit author. Reconnect **notsoweird101** in the existing project owner's [Vercel account authentication settings](https://vercel.com/account/authentication), then reconnect the project repository. See the deployment guide's authorization retry section; the live site was not replaced by a blocked deployment.
 
-```sh
-cd cadmium
-npm install
-npm run dev
-```
+Start FastAPI and Next in separate terminals as shown in [local setup](backend/README.md#local-development). The same-origin Next relay defaults to the backend at `http://127.0.0.1:8015`.
 
 Open **[localhost:5175](http://localhost:5175)**. No credentials are needed for the story, sample catalog, or guest viewer.
 

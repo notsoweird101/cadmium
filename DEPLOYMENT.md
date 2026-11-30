@@ -1,5 +1,7 @@
 # CADmium production deployment
 
+**FastAPI migration (local source, not promoted):** follow the [FastAPI runbook](backend/README.md) before attempting a new deployment. The notes below describe the existing hosted Next.js release and its account/callback history. The service-role key and Cloudinary keys are no longer used by the migrated Next runtime.
+
 ## Addresses
 
 - Public website: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)

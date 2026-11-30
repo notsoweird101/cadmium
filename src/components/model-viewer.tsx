@@ -12,7 +12,8 @@ import { ModelScene, type RenderMode, type MaterialPreset } from './three/model-
 import { SectionCap } from './three/section-cap';
 import { useModel } from './three/use-model';
 import { useApp } from './providers';
-import { supabase } from '@/lib/supabase';
+import { apiJson } from '@/lib/api-client';
+import { JobDownload } from './job-download';
 import { findSample, formatBytes, type ModelRecord } from '@/lib/catalog';
 import {ModelRecorder} from './model-recorder';
 import {AssemblyTree} from './assembly-tree';
@@ -45,7 +46,7 @@ export default function ModelViewer({ id }: { id: string }) {
   const recordingTurntable=useRef(false);
   const [section, setSection] = useState(false), [axis, setAxis] = useState<'x' | 'y' | 'z'>('x'), [cut, setCut] = useState(50);
   const [measure, setMeasure] = useState(false), [points, setPoints] = useState<THREE.Vector3[]>([]), [snap, setSnap] = useState('Surface');
-  const [info, setInfo] = useState(false), [help, setHelp] = useState(false), [downloadOpen, setDownloadOpen] = useState(false), [saved, setSaved] = useState(false);
+  const [info, setInfo] = useState(false), [help, setHelp] = useState(false), [saved, setSaved] = useState(false);
   const [treeSearch, setTreeSearch] = useState(''), [sidebar, setSidebar] = useState(true), [full, setFull] = useState(false), [mobileSettings, setMobileSettings] = useState(false);
   useEffect(() => { if (window.innerWidth < 768) setSidebar(false); }, []);
   const [annotate, setAnnotate] = useState(false), [annotations, setAnnotations] = useState<Annotation[]>([]), [pendingNote, setPendingNote] = useState<THREE.Vector3 | null>(null), [note, setNote] = useState('');
@@ -82,10 +83,13 @@ export default function ModelViewer({ id }: { id: string }) {
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))))return;if(e.key==='f'&&selected){e.preventDefault();frameParts([selected]);}if(e.key==='h'&&selected)toggleHide(selected);if(e.key==='Escape'){select(null);setMeasure(false);}if(e.key==='r')reset();if(e.key===' '&&!(e.target instanceof HTMLElement&&/BUTTON|A/.test(e.target.tagName))){e.preventDefault();setPlaying(p=>!p);setSection(false);}if(e.key==='1')setToolTab('inspect');if(e.key==='2')setToolTab('appearance');if(e.key==='3')setToolTab('motion');};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[selected,parts,scale,explode]);
   useEffect(() => { const fn = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', fn); return () => document.removeEventListener('fullscreenchange', fn); }, []);
   useEffect(() => {
+    setSaved(false);
     if (!user) return;
-    const modelId = sample ? `ca000000-0000-4000-8000-${String(['planetary-gearbox','spur-gear-pair','ball-bearing','bevel-gear-set','worm-drive','gear-pump'].indexOf(id) + 1).padStart(12, '0')}` : id;
-    supabase()?.from('saved_models').select('model_id').eq('user_id', user.id).eq('model_id', modelId).then(({ data }) => setSaved(Boolean(data?.length)));
-  }, [id, user, sample]);
+    const controller = new AbortController();
+    apiJson<{saved: boolean}>(`/api/models/${modelId}/bookmark`, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setSaved(data.saved); }).catch(() => {});
+    return () => controller.abort();
+  }, [modelId, user?.id]);
   function pick(partId: string) {
     select(partId);frameParts([partId]);
   }
@@ -99,13 +103,12 @@ export default function ModelViewer({ id }: { id: string }) {
   function toggleHide(id: string) {const ids=parts.filter(p=>p.id===id||id==='root'||p.groups.some(g=>g.id===id)).map(p=>p.id);setHidden(previous=>{const next=new Set(previous),show=ids.every(id=>next.has(id));ids.forEach(id=>show?next.delete(id):next.add(id));return next;});}
   async function save() {
     if (!user) { router.push(`/sign-in?next=${encodeURIComponent(`/model/${id}`)}`); return; }
-    const client = supabase()!;
-    const modelId = sample ? `ca000000-0000-4000-8000-${String(['planetary-gearbox','spur-gear-pair','ball-bearing','bevel-gear-set','worm-drive','gear-pump'].indexOf(id) + 1).padStart(12, '0')}` : id;
-    const result = saved ? await client.from('saved_models').delete().eq('user_id', user.id).eq('model_id', modelId) : await client.from('saved_models').insert({ user_id: user.id, model_id: modelId });
-    if (result.error) notify(`Could not save: ${result.error.message}`); else { setSaved(!saved); notify(saved ? 'Removed from your saved models.' : 'Saved to your workspace.'); }
+    try {
+      const result = await apiJson<{saved: boolean}>(`/api/models/${modelId}/bookmark`, { method: saved ? 'DELETE' : 'POST' });
+      setSaved(result.saved); notify(result.saved ? 'Saved to your workspace.' : 'Removed from your saved models.');
+    } catch (error) { notify(`Could not save: ${(error as Error).message}`); }
   }
   async function download(original = false) {
-    setDownloadOpen(false);
     try {
       let downloadUrl = `/models/${id}.glb`;
       if (!sample) {
@@ -121,8 +124,13 @@ export default function ModelViewer({ id }: { id: string }) {
   async function addNote() {
     if (!user || !pendingNote || !note.trim()) return;
     const camera = controls.current?.getPosition(new THREE.Vector3()).toArray() ?? [8, 6, 10];
-    const { data, error } = await supabase()!.from('annotations').insert({ model_id: id, author_id: user.id, position: pendingNote.toArray(), normal: [0, 0, 1], camera_view: camera, text: note.trim() }).select().single();
-    if (error) notify(error.message); else { setAnnotations(items => [...items, data]); setPendingNote(null); setNote(''); setAnnotate(false); }
+    try {
+      const { annotation } = await apiJson<{annotation: Annotation}>(`/api/models/${modelId}/annotations`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ position: pendingNote.toArray(), normal: [0, 0, 1], camera_view: camera, text: note.trim() }),
+      });
+      setAnnotations(items => [...items, annotation]); setPendingNote(null); setNote(''); setAnnotate(false);
+    } catch (error) { notify((error as Error).message); }
   }
   const pointHandler = (event: { point: THREE.Vector3; mesh: THREE.Mesh; faceIndex?: number | null }) => {
     if (annotate) { setPendingNote(event.point.clone()); return; }
@@ -138,7 +146,7 @@ export default function ModelViewer({ id }: { id: string }) {
   };
   if (recordError || error) return <><PlatformHeader /><div className="empty-state"><Box size={44} /><h1>A part of the unknown.</h1><p>{recordError || error}</p><Link href="/explore" className="button primary">Back to Explore <ArrowUpRight size={18} /></Link></div></>;
   return <div className="viewer-page"><PlatformHeader />
-    <div className="model-topbar"><div className="model-breadcrumb"><Link href="/explore" aria-label="Back to explore"><ArrowLeft size={17} /></Link><span className="slash">/</span><span>{record?.title ?? 'Loading model'}</span><span className="tag subtle">{sample ? 'SAMPLE MODEL' : record?.visibility?.toUpperCase()}</span></div><div className="model-actions"><button className={`button small ghost ${saved ? 'accent-text' : ''}`} onClick={save}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save'}</button><div className="dropdown-wrap"><button className="button small primary" onClick={() => setDownloadOpen(!downloadOpen)}>Download <ChevronDown size={14} /></button>{downloadOpen && <div className="dropdown"><button onClick={() => download(false)}>Optimized GLB <Download size={14} /></button><button onClick={() => download(true)}>Original ({record?.original_format ?? 'GLB'}) <Download size={14} /></button></div>}</div></div></div>
+    <div className="model-topbar"><div className="model-breadcrumb"><Link href="/explore" aria-label="Back to explore"><ArrowLeft size={17} /></Link><span className="slash">/</span><span>{record?.title ?? 'Loading model'}</span><span className="tag subtle">{sample ? 'SAMPLE MODEL' : record?.visibility?.toUpperCase()}</span></div><div className="model-actions"><button className={`button small ghost ${saved ? 'accent-text' : ''}`} onClick={save}><Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save'}</button><JobDownload modelId={modelId} versionId={versionId??null} sample={Boolean(sample)} originalFormat={record?.original_format??'GLB'} onDirect={download}/></div></div>
     <div className="viewer-workspace" ref={view}>
       <aside className={`part-panel ${sidebar ? '' : 'collapsed'}`}><div className="panel-heading"><span><Layers3 size={15} /> Model structure</span><span className="mono">{parts.length}</span></div><AssemblyTree parts={parts} title={record?.title||'Assembly'} selected={selected} hidden={hidden} onSelect={pick} onHover={hover} onHidden={setHidden} onFrame={frameParts}/>
         <div className="panel-bottom"><div className="micro-label">MADE TO BE UNDERSTOOD</div><p>Every component.<br />A different perspective.</p><span className="mono">UNITS: MILLIMETERS</span></div>

@@ -9,5 +9,10 @@ playwright-report/
 .vercel/
 .DS_Store
 *.log
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
 # Local verification may contain auth/network captures; do not publish them.
 artifacts/verification/
+reports/verification/

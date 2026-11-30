@@ -1,0 +1,1 @@
+"""CADmium's FastAPI application."""

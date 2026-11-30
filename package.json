@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:jobs": "playwright test --config playwright.jobs.config.ts",
     "generate:samples": "tsx scripts/generate-samples.ts",
     "generate:thumbnails": "tsx scripts/generate-thumbnails.ts",
     "seed": "tsx --env-file=.env.local scripts/seed-supabase.ts",
@@ -39,7 +40,8 @@
     "postprocessing": "^6.37.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "tus-js-client": "4.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

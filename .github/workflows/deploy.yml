@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    # Keep the existing deployment until the hosted FastAPI preview is verified.
+    if: vars.CADMIUM_FASTAPI_CUTOVER == 'enabled'
     runs-on: ubuntu-latest
     environment:
       name: production

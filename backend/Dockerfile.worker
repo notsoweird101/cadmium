@@ -1,0 +1,30 @@
+# Separate from the unchanged HTTP API image; no browser or frontend dependencies.
+FROM node:24-bookworm-slim AS converter
+WORKDIR /opt/converter
+COPY converter/package.json converter/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY converter/convert.mjs converter/geometry.mjs converter/thumbnail.mjs converter/limits.mjs ./
+
+FROM python:3.11-slim-bookworm
+COPY --from=ghcr.io/astral-sh/uv:0.12.8 /uv /usr/local/bin/uv
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bubblewrap ca-certificates libstdc++6 libatomic1 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' bubblewrap)" ge 0.8.0 \
+    && test ! -u /usr/bin/bwrap && test ! -g /usr/bin/bwrap \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=converter /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 UV_PYTHON_DOWNLOADS=never \
+    UV_NO_ENV_FILE=1 PATH="/app/.venv/bin:$PATH" HOME=/tmp
+ENV CADMIUM_JOBS_ENABLED=false CADMIUM_QUEUE_NAMESPACE=cadmium \
+    CADMIUM_CONVERTER_ROOT=/app/converter CADMIUM_CONVERTER_NODE=/usr/local/bin/node \
+    CADMIUM_CONVERTER_TIMEOUT_SECONDS=180 CADMIUM_JOB_TMPDIR=/tmp/cadmium-jobs
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY --from=converter /opt/converter ./converter
+COPY cadmium_api ./cadmium_api
+COPY scripts/check_worker_sandbox.py ./scripts/check_worker_sandbox.py
+USER 10001:10001
+# No broker/cloud IO in preflight; denied namespaces or missing runtime stop startup.
+ENTRYPOINT ["/bin/sh", "-ec", "python /app/scripts/check_worker_sandbox.py --runtime; exec \"$@\"", "--"]
+CMD ["/bin/sh", "-ec", "exec celery -A cadmium_api.worker:app worker --pool=prefork -c 1 -Q \"${CADMIUM_QUEUE_NAMESPACE}.model-processing\""]
