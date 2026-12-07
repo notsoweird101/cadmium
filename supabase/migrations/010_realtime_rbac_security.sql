@@ -1,9 +1,7 @@
 -- Additive: existing profiles, ownership and model policies are not changed.
--- Apply after Supabase Auth and Realtime have installed their schemas. The
--- migration role needs owner privileges on realtime.messages (normally inherited
--- from supabase_realtime_admin); table grants alone do not allow CREATE POLICY.
--- Read-only preflight: select pg_catalog.pg_has_role(current_user, relowner, 'USAGE')
--- from pg_catalog.pg_class where oid = 'realtime.messages'::regclass;
+-- Apply after Supabase Auth and Realtime have installed their schemas. Hosted
+-- Supabase delegates policy DDL but owns realtime.messages and its baseline
+-- grants. Require RLS and authenticated SELECT; do not ALTER the managed table.
 -- Use private channels in the client and disable Realtime public channels in
 -- the project settings. Realtime can cache join authorization; DB RPCs always
 -- recheck access. Broadcasts only tell clients to refetch, never carry state.
@@ -520,8 +518,15 @@ grant execute on function public.cadmium_access(), public.cadmium_rooms(), publi
 grant execute on function public.cadmium_chat_history(uuid, uuid, boolean, bigint), public.cadmium_chat_send(uuid, uuid, uuid, text, boolean),
   public.cadmium_chat_remove(uuid, uuid, uuid, boolean) to service_role;
 
-alter table realtime.messages enable row level security;
-grant select on realtime.messages to authenticated;
+do $$
+begin
+  if not exists (select 1 from pg_catalog.pg_class
+      where oid = pg_catalog.to_regclass('realtime.messages') and relrowsecurity)
+    or not coalesce(pg_catalog.has_table_privilege('authenticated', pg_catalog.to_regclass('realtime.messages'), 'SELECT'), false) then
+    raise exception 'Install the Supabase Realtime schema with RLS enabled and its standard authenticated SELECT grant first.';
+  end if;
+end;
+$$;
 create policy cadmium_receive on realtime.messages for select to authenticated
   using (extension = 'broadcast' and topic = (select realtime.topic())
     and (select cadmium_private.can_receive_topic(realtime.topic())));

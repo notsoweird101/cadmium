@@ -141,7 +141,7 @@ export async function migrate(env = ensureEnv()) {
   // of Realtime's table. Only this disposable loopback stack is given the
   // owner role; on hosted Supabase use an authorized migration operator.
   compose(['exec', '-T', 'db', 'psql', '-U', 'supabase_admin', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c',
-    'grant supabase_realtime_admin to postgres with inherit true'], { quiet: true });
+    'grant supabase_realtime_admin to postgres with inherit true; grant select on realtime.messages to authenticated'], { quiet: true });
   const client = new pg.Client({ host: '127.0.0.1', port: 54322, user: 'postgres', password: env.POSTGRES_PASSWORD, database: 'postgres' });
   await client.connect();
   try {
@@ -157,7 +157,21 @@ export async function migrate(env = ensureEnv()) {
         await client.query("select pg_advisory_xact_lock(hashtext('cadmium-migrations'))");
         const prior = await client.query('select checksum from public.cadmium_migrations where name = $1', [id]);
         if (prior.rows.length) {
-          if (prior.rows[0].checksum !== checksum) throw new Error(`Migration ${name} changed after it was applied locally. Run "reset" to rebuild the local stack.`);
+          // The first hosted release only replaced two local-only baseline
+          // DDL statements with a preflight. The six policy bodies are unchanged.
+          const local010 = id === '010'
+            && prior.rows[0].checksum === '1d888472ce3800e3ebd3ae836ebb04bd1ca5d71c7a59671db9f7ef7ffa278e32'
+            && checksum === '79220807adbb72eec178f327a2c5f391f2f4468d96cdd79343ae25c169ab6ab2';
+          if (local010) {
+            const { rows } = await client.query(`select relrowsecurity and has_table_privilege('authenticated', oid, 'SELECT')
+              and (select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+                and policyname in ('cadmium_receive', 'cadmium_receive_scope', 'cadmium_anon_scope',
+                  'cadmium_no_browser_insert', 'cadmium_no_browser_update', 'cadmium_no_browser_delete')) = 6 as ready
+              from pg_class where oid = 'realtime.messages'::regclass`);
+            if (!rows[0]?.ready) throw new Error('Local Realtime policy preflight failed.');
+          } else if (prior.rows[0].checksum !== checksum) {
+            throw new Error(`Migration ${name} changed after it was applied locally. Run "reset" to rebuild the local stack.`);
+          }
           await client.query('rollback');
           continue;
         }
