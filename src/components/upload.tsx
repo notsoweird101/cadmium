@@ -11,6 +11,7 @@ import { validateFile,validateSignature,extensionOf } from '@/lib/file-validatio
 import { validateSources,maxAssemblyFiles,type SourceInput } from '@/lib/assembly-input';
 import { supabase,backendConfigured } from '@/lib/supabase';
 import { createThumbnail } from '@/lib/thumbnail';
+import { invalidateInbox } from '@/lib/notifications';
 const AssemblyPreview=dynamic(()=>import('./assembly-preview'),{ssr:false});
 const PlacementEditor=dynamic(()=>import('./placement-editor'),{ssr:false});
 type Item=SourceInput&{id:string;file:File};
@@ -24,9 +25,10 @@ export default function Upload(){
   const [revisionOf,setRevisionOf]=useState(''),[revisionLabel,setRevisionLabel]=useState(''),[revisionNotes,setRevisionNotes]=useState('');
   useEffect(()=>{const id=new URLSearchParams(location.search).get('revisionOf');if(id){setRevisionOf(id);fetch(`/api/models/${id}`).then(r=>r.json()).then(d=>{if(d.record){setTitle(d.record.title);setVisibility(d.record.visibility);setRevisionLabel(`Revision ${d.record.version_number+1}`);}});}},[]);
   const input=useRef<HTMLInputElement>(null),worker=useRef<Worker|null>(null),operation=useRef<AbortController|null>(null),run=useRef(0),publishLock=useRef(false);
+  const transferred = useRef<{ owner: string; id: string } | null>(null);
   useEffect(()=>()=>{run.current++;operation.current?.abort();worker.current?.terminate();},[]);
   useEffect(()=>{if(!converted){setPreview('');setGlbUrl('');return;}const thumb=URL.createObjectURL(converted.thumbnail),model=URL.createObjectURL(new Blob([converted.glb],{type:'model/gltf-binary'}));setPreview(thumb);setGlbUrl(model);return()=>{URL.revokeObjectURL(thumb);URL.revokeObjectURL(model);};},[converted]);
-  function invalidate(){setConverted(null);setBasis([]);setDirty(false);setPast([]);setFuture([]);setProgress(0);setStage('');setError('');}
+  function invalidate(){transferred.current=null;setConverted(null);setBasis([]);setDirty(false);setPast([]);setFuture([]);setProgress(0);setStage('');setError('');}
   async function choose(files:File[]){
     if(!files.length||busy)return;
     if(!user){router.push('/sign-in?next=/upload');return;}
@@ -42,6 +44,7 @@ export default function Upload(){
   function cancel(){run.current++;operation.current?.abort();worker.current?.terminate();worker.current=null;setBusy(false);setStage('Preparation cancelled.');}
   async function prepare(){
     if(!items.length||busy)return;
+    transferred.current=null;
     setBusy(true);setError('');setProgress(0);setStage('Reading source files');
     const current=++run.current,abort=new AbortController();operation.current=abort;
     try{
@@ -70,12 +73,15 @@ export default function Upload(){
   async function publish(e:React.FormEvent){
     e.preventDefault();if(!converted||dirty||!user||publishLock.current)return;publishLock.current=true;setBusy(true);setError('');setStage('Securing your assembly upload');
     try{
-      const files=validateSources(items);
-      const reserve=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reserve',files,revisionOf:revisionOf||undefined,revisionLabel,revisionNotes})});const reservation=await reserve.json();if(!reserve.ok)throw Error(reservation.error);
-      const blobs:Record<string,Blob>={glb:new Blob([converted.glb],{type:'model/gltf-binary'}),thumbnail:converted.thumbnail};items.forEach((item,i)=>{blobs[`source_${i}`]=item.file;});
-      let count=0;for(const [kind,upload] of Object.entries(reservation.uploads) as [string,{path:string;token:string}][]){setStage(`Uploading ${kind.startsWith('source_')?items[Number(kind.slice(7))].name:kind}`);const result=await supabase()!.storage.from('models').uploadToSignedUrl(upload.path,upload.token,blobs[kind]);if(result.error)throw Error(result.error.message);setProgress(++count/Object.keys(blobs).length*90);}
-      setStage('Validating all source files');const response=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'finalize',id:reservation.id,title,description,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),visibility,tri_count:converted.info.triangles,part_count:converted.info.parts,bbox:converted.info.dimensions})});const result=await response.json();if(!response.ok)throw Error(result.error);
-      notify('Your assembly and all original files are saved.');router.push(`/model/${result.id}`);
+      if (transferred.current?.owner !== user.id) {
+        const files=validateSources(items);
+        const reserve=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reserve',files,revisionOf:revisionOf||undefined,revisionLabel,revisionNotes})});const reservation=await reserve.json();if(!reserve.ok)throw Error(reservation.error);
+        const blobs:Record<string,Blob>={glb:new Blob([converted.glb],{type:'model/gltf-binary'}),thumbnail:converted.thumbnail};items.forEach((item,i)=>{blobs[`source_${i}`]=item.file;});
+        let count=0;for(const [kind,upload] of Object.entries(reservation.uploads) as [string,{path:string;token:string}][]){setStage(`Uploading ${kind.startsWith('source_')?items[Number(kind.slice(7))].name:kind}`);const result=await supabase()!.storage.from('models').uploadToSignedUrl(upload.path,upload.token,blobs[kind]);if(result.error)throw Error('Could not transfer that file. Check your connection and retry.');setProgress(++count/Object.keys(blobs).length*90);}
+        transferred.current = { owner: user.id, id: reservation.id };
+      }
+      setStage('Validating all source files');const response=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'finalize',id:transferred.current!.id,title,description,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),visibility,tri_count:converted.info.triangles,part_count:converted.info.parts,bbox:converted.info.dimensions})});const result=await response.json();if(!response.ok){if(response.status===404||response.status===409&&String(result.error).includes('reservation expired'))transferred.current=null;throw Error(result.error);}
+      invalidateInbox();notify('Your assembly and all original files are saved.');router.push(`/model/${result.id}`);
     }catch(e){setError((e as Error).message);}finally{publishLock.current=false;setBusy(false);}
   }
   return <><PlatformHeader/><main className="upload-page page-enter"><div className="page-heading"><span className="eyebrow">FROM PARTS TO A WHOLE</span><h1>Give your idea a space.</h1><p>One file or many. Combine your components into one assembly.<br/>Originals stay intact and private by default.</p></div>

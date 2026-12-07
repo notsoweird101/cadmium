@@ -22,7 +22,7 @@ async function main(){
  check(Boolean((await client.rpc('reserve_avatar_upload')).error),'Avatar quota blocks attempt 6');
  const config=await(await fetch(base+'/api/profile/avatar')).json();check(typeof config.available==='boolean','Cloudinary configuration status is explicit');
  const noauth=await fetch(base+'/api/profile/avatar',{method:'POST'});check(noauth.status===401,'Avatar API requires sign-in');
- const invalid=await fetch(base+'/api/profile/avatar',{method:'POST',headers:{Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; ')}});check(invalid.status===(config.available?400:503),'Avatar API rejects incomplete requests instead of pretending success');
+ const invalid=await fetch(base+'/api/profile/avatar',{method:'POST',headers:{Origin:new URL(base).origin,Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; ')}});check(invalid.status===(config.available?400:503),'Avatar API rejects incomplete requests instead of pretending success');
  const retired=await fetch(base+'/api/conversions/f3d',{method:'POST'});check(retired.status===410,'Legacy F3D conversion endpoint is retired');
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(30000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/sign-in?next=/explore');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/explore');

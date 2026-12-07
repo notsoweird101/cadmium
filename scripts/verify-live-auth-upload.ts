@@ -29,7 +29,7 @@ async function session(email: string, password: string) {
   return { client, cookie: () => [...cookies].map(([name, value]) => `${name}=${value}`).join('; ') };
 }
 async function api(path: string, cookie?: string, body?: unknown) {
-  const response = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual', signal: AbortSignal.timeout(60000) });
+  const response = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { Origin: new URL(base).origin, 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual', signal: AbortSignal.timeout(60000) });
   return { status: response.status, body: await response.json() };
 }
 async function visible(page: Page, selector: string, timeout = 60000) { await page.locator(selector).waitFor({ state: 'visible', timeout }); }

@@ -4,7 +4,7 @@ export async function allRows(query:(from:number,to:number)=>any){const rows:any
 export function assetPaths(row:any):string[]{return [...new Set<string>([row.original_path,row.glb_path,row.thumbnail_path,...(row.source_files??[]).map((f:any)=>f.path)].filter((v):v is string=>typeof v==='string'))];}
 export async function listStorage(prefix:string,limit=5000){const admin=storageAdmin(),files:string[]=[],folders=[prefix];while(folders.length&&files.length<limit){const folder=folders.shift()!;for(let offset=0;offset<100000;offset+=1000){const result=await admin.storage.from('models').list(folder,{limit:1000,offset,sortBy:{column:'name',order:'asc'}});if(result.error)throw Error('Storage listing failed.');for(const row of result.data){const name=`${folder}/${row.name}`;if(row.id)files.push(name);else folders.push(name);}if(result.data.length<1000||files.length>=limit)break;}}return files.slice(0,limit);}
 export async function maintenanceRun({dryRun=false}: {dryRun?:boolean}={}){
- const admin=storageAdmin(),started=Date.now();const stats={queued:0,removedFiles:0,completedJobs:0,failedJobs:0,dryRun};
+ const admin=storageAdmin(),started=Date.now();const stats={queued:0,removedFiles:0,completedJobs:0,failedJobs:0,prunedNotifications:0,notificationPruneFailed:false,dryRun};
  // Finalized/live prefixes never become orphan candidates. Only expired request
  // manifests are swept; finalize rejects these before we touch their files.
  const expired=await admin.from('upload_reservations').select('id,user_id').eq('finalized',false).lt('created_at',new Date(Date.now()-48*3600000).toISOString()).limit(100);
@@ -29,5 +29,6 @@ export async function maintenanceRun({dryRun=false}: {dryRun?:boolean}={}){
  // Reclaim interrupted leases on the NEXT run, never concurrently with active jobs.
  if(!dryRun)await admin.from('maintenance_jobs').update({status:'pending'}).eq('status','running').lt('updated_at',new Date(Date.now()-3600000).toISOString());
  if(!dryRun){await admin.from('client_error_counts').delete().lt('day',new Date(Date.now()-30*86400000).toISOString().slice(0,10));await admin.from('maintenance_jobs').delete().eq('status','done').lt('updated_at',new Date(Date.now()-30*86400000).toISOString());}
+ if(!dryRun){const prune=await admin.rpc('cadmium_prune_model_notifications');stats.notificationPruneFailed=Boolean(prune.error);if(!prune.error)stats.prunedNotifications=Number(prune.data);}
  return stats;
 }

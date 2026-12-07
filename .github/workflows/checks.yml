@@ -34,3 +34,30 @@ jobs:
             sleep 1
           done
           npm run test:e2e -- --reporter=list
+
+  realtime-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable loopback Supabase and migrate
+        run: node scripts/local-stack.mjs up
+      - name: Build and verify chat, inbox, roles and Auth with real local services
+        run: |
+          node scripts/local-web.mjs build
+          node scripts/local-web.mjs start > /tmp/cadmium-realtime.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5185/chat > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:5185/chat > /dev/null
+          node scripts/local-web.mjs verify
+      - name: Stop disposable services
+        if: always()
+        run: if test -f infra/local-supabase/.env; then node scripts/local-stack.mjs reset; fi

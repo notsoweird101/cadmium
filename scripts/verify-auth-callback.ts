@@ -23,7 +23,7 @@ async function main() {
     check('App callback redirects to original destination', response.status === 307 && response.headers.get('location') === base + '/upload');
     const cookies = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
     check('App callback sets session cookies', cookies.includes('auth-token'));
-    const authorized = await fetch(base + '/api/uploads', { method: 'POST', headers: { Cookie: cookies, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reserve', filename: 'callback.stl', size: 100 }), signal: AbortSignal.timeout(30000) });
+    const authorized = await fetch(base + '/api/uploads', { method: 'POST', headers: { Cookie: cookies, Origin: new URL(base).origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reserve', filename: 'callback.stl', size: 100 }), signal: AbortSignal.timeout(30000) });
     check('Callback session authenticates upload API', authorized.status === 200);
     const replay = await fetch(callback, { redirect: 'manual', signal: AbortSignal.timeout(30000) });
     check('Used token cannot be replayed', new URL(replay.headers.get('location')!).pathname === '/sign-in');

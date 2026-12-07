@@ -1,10 +1,13 @@
 'use client';
 import{useEffect,useState}from'react';import Link from'next/link';import{useApp}from'./providers';
-export async function workspaceAction(body:object){const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);return d;}
+import { invalidateInbox } from '@/lib/notifications';
+export async function workspaceAction(body:{action:string;[key:string]:unknown}){const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);if(['block','unblock','notifications'].includes(body.action))invalidateInbox();return d;}
 export function WorkspaceTools({modelId,compact=false}:{modelId?:string;compact?:boolean}){
- const{user,notify}=useApp();const[data,setData]=useState<any>(null),[title,setTitle]=useState(''),[collection,setCollection]=useState(''),[refresh,setRefresh]=useState(0),[events,setEvents]=useState<any[]>([]);
- useEffect(()=>{if(!user)return;let alive=true;fetch('/api/workspace').then(r=>r.json()).then(d=>{if(alive&&!d.error)setData(d);});if(!compact)fetch('/api/feed').then(r=>r.json()).then(d=>{if(alive)setEvents(d.events??[]);});return()=>{alive=false;};},[user?.id,refresh,compact]);
- async function act(body:object){try{await workspaceAction(body);setRefresh(n=>n+1);notify('Workspace updated.');}catch(e){notify((e as Error).message);}}
+ const{user,notify}=useApp();const[data,setData]=useState<any>(null),[title,setTitle]=useState(''),[collection,setCollection]=useState(''),[refresh,setRefresh]=useState(0),[savingPreference,setSavingPreference]=useState(false);
+ useEffect(()=>{setData(null);},[user?.id]);
+ useEffect(()=>{if(!user)return;let alive=true;fetch('/api/workspace').then(r=>r.json()).then(d=>{if(alive&&!d.error)setData(d);}).catch(()=>{});return()=>{alive=false;};},[user?.id,refresh]);
+ async function act(body:Parameters<typeof workspaceAction>[0]){try{await workspaceAction(body);setRefresh(n=>n+1);notify('Workspace updated.');}catch(e){notify((e as Error).message);}}
+ async function savePreference(enabled:boolean){if(savingPreference)return;setSavingPreference(true);try{await workspaceAction({action:'notifications',enabled});setData((current:any)=>current&&({...current,notifyFollowing:enabled}));notify(enabled?'Following alerts enabled.':'Following alerts turned off.');}catch(e){notify((e as Error).message);}finally{setSavingPreference(false);}}
  if(!user||!data)return null;
  const models=new Map<string,any>((data.models??[]).map((m:any)=>[m.id,m]));
  return <section className={`workspace-tools ${compact?'compact':''}`} aria-label="Collections and recent models">
@@ -13,7 +16,7 @@ export function WorkspaceTools({modelId,compact=false}:{modelId?:string;compact?
  {!compact&&<><h2>Continue viewing</h2><div className="recent-cards">{data.recent.filter((r:any)=>models.has(r.model_id)).map((r:any)=><Link key={r.model_id} href={`/model/${r.model_id}`}>{models.get(r.model_id).title}<small>Last opened {new Date(r.viewed_at).toLocaleDateString()}</small></Link>)}{!data.recent.length&&<p>Models you open will appear here. Your history is private.</p>}</div><button onClick={()=>act({action:'clearRecent'})}>Clear viewing history</button>
  <h2>Collections</h2>{data.collections.map((c:any)=><details key={c.id}><summary>{c.title}</summary><ul>{data.items.filter((i:any)=>i.collection_id===c.id).map((i:any)=><li key={i.model_id}>{models.has(i.model_id)?<Link href={`/model/${i.model_id}`}>{models.get(i.model_id).title}</Link>:<span>Unavailable model</span>}<button onClick={()=>act({action:'removeFromCollection',collectionId:c.id,modelId:i.model_id})}>Remove</button></li>)}</ul><button onClick={()=>act({action:'deleteCollection',collectionId:c.id})}>Delete collection (keeps models)</button></details>)}
  <h2>Storage</h2><progress max={data.limitBytes} value={data.usageBytes}/><p>{(data.usageBytes/1048576).toFixed(1)} MiB used / {(data.limitBytes/1073741824).toFixed(1)} GiB allowance. Includes originals, previews and retained versions.</p>
- <h2>Following updates</h2><label><input type="checkbox" checked={data.notifyFollowing} onChange={e=>act({action:'notifications',enabled:e.target.checked})}/> Enable in-app upload and revision notifications</label><ul>{events.map(e=><li key={e.id}><Link href={`/model/${e.model_id}?version=${e.id}`}>{e.models?.title} · {e.number===1?'New upload':e.label}{e.unread?' · New':''}</Link></li>)}</ul>{!!events.length&&<button onClick={()=>act({action:'markRead'})}>Mark updates read</button>}
+ <h2>Following updates</h2><label><input type="checkbox" checked={data.notifyFollowing} disabled={savingPreference} onChange={e=>void savePreference(e.target.checked)}/> Notify me about public uploads and revisions by people I follow</label><p>Use the notification bell to read these alerts and confirmations of your own uploads.</p>
  <h2>Blocked accounts</h2>{data.blocks.map((b:any)=><p key={b.blocked_id}><span>Blocked account</span><button onClick={()=>act({action:'unblock',userId:b.blocked_id})}>Unblock</button></p>)}<small>Blocking hides signed-in access and prevents following. Public content remains public to signed-out visitors.</small></>}
  </section>;
 }

@@ -4,6 +4,8 @@ A visual-first CAD viewing platform, built alongside the existing workspace apps
 
 ## Run
 
+**This branch:** [Live chat, model notifications, roles and account security](REALTIME-SECURITY.md) extend the pre-FastAPI application. Follow that guide to start the full isolated Supabase preview. The new features are not deployed at the public URL below.
+
 **Public site: [cadmium-exoticmushboom101.vercel.app](https://cadmium-exoticmushboom101.vercel.app)**
 
 [Private GitHub repository](https://github.com/notsoweird101/cadmium) · [Deployment guide and production callback setting](DEPLOYMENT.md)
